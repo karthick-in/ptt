@@ -130,12 +130,14 @@ function registerIpcHandlers(): void {
 }
 
 function createWindow(): void {
+  const iconPath = path.join(__dirname, '..', '..', '..', 'build', 'icon.png');
   mainWindow = new BrowserWindow({
     width: 1360,
     height: 820,
     minWidth: 900,
     minHeight: 560,
     title: 'PTT — Personal Task Tracker',
+    icon: fs.existsSync(iconPath) ? iconPath : undefined,
     autoHideMenuBar: true,
     backgroundColor: '#f8f9fa',
     webPreferences: {

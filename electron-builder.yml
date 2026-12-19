@@ -6,6 +6,7 @@ directories:
   output: release
 files:
   - dist/**/*
+  - build/icon.png
   - package.json
   - "!node_modules/better-sqlite3/deps/**"
   - "!node_modules/better-sqlite3/src/**"
@@ -15,6 +16,7 @@ files:
 asarUnpack:
   - "node_modules/better-sqlite3/prebuilds/win32-x64.node"
 win:
+  icon: build/icon.ico
   target:
     - target: nsis
       arch:
@@ -26,6 +28,11 @@ nsis:
   perMachine: false
   allowElevation: false
   allowToChangeInstallationDirectory: false
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+  installerHeaderIcon: build/icon.ico
   createDesktopShortcut: true
   createStartMenuShortcut: true
   shortcutName: PTT
+portable:
+  artifactName: ptt-portable-${version}.${ext}

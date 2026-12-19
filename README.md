@@ -36,19 +36,27 @@ npm.cmd run dev
 | `npm.cmd run build` | Build renderer (`dist/renderer`) and main/preload (`dist/main`) |
 | `npm.cmd start` | Run the built Electron app (`dist/`) |
 | `npm.cmd run typecheck` | Typecheck both renderer and main/preload configs |
-| `npm.cmd run dist:win` | Build and package the Windows installer in `release/` |
+| `npm.cmd run dist:win` | Build and package the per-user Windows installer in `release/` |
+| `npm.cmd run dist:win:portable` | Build a standalone portable Windows `.exe` (no install) in `release/` |
 
 ## Packaging
 
 ```bash
+# One-click per-user installer (no admin/UAC prompt)
 npm.cmd run dist:win
+
+# Standalone portable executable (runs directly without installing)
+npm.cmd run dist:win:portable
 ```
 
 Output:
-- Installer: `release/ptt-setup-<version>.exe` (one-click, per-user, no UAC prompt)
+- Installer: `release/ptt-setup-<version>.exe` (one-click, per-user, no UAC prompt, creates Desktop/Start Menu shortcuts)
+- Portable: `release/ptt-portable-<version>.exe` (single file, run directly with no install)
 - Unpacked app: `release/win-unpacked/PTT.exe`
 
-Configuration lives in [electron-builder.yml](./electron-builder.yml). It sets `npmRebuild: false` because `better-sqlite3` 13 ships prebuilt Node-API binaries (`win32-x64.node`), and excludes source files and non-Windows prebuilds to keep the installer smaller.
+To share the app with someone else, send **only** `ptt-setup-<version>.exe` (or `ptt-portable-<version>.exe`). Because builds are unsigned, Windows SmartScreen may show *"Windows protected your PC"* on first run — click **More info → Run anyway**.
+
+Configuration lives in [electron-builder.yml](./electron-builder.yml). It sets `npmRebuild: false` because `better-sqlite3` 13 ships prebuilt Node-API binaries (`win32-x64.node`), and excludes source files and non-Windows prebuilds to keep the output smaller.
 
 ## Project Structure
 
