@@ -2,12 +2,12 @@
 
 ## Product Requirements Document
 
-**Status:** Initial requirements draft\
+**Status:** Revised requirements (post-review)\
 **Application:** `ptt`\
 **Target platform:** Windows desktop\
 **Primary purpose:** A compact, local-first personal task tracker that
 feels like a simple notepad while providing configurable daily sections,
-task time tracking, and CSV reporting.
+an optional per-task stopwatch timer, and simple CSV reporting.
 
 ------------------------------------------------------------------------
 
@@ -17,9 +17,9 @@ PTT is a personal task tracker built around a simple daily workspace.
 
 The application must feel like a lightweight notepad, not a complex
 project-management tool. Users should be able to open the app, quickly
-add or edit tasks inline, move tasks between sections or days, and get
-back to work without navigating through multiple screens or filling out
-unnecessary forms.
+add or edit tasks inline, drag to move or copy tasks between sections or
+days, and get back to work without navigating through multiple screens
+or filling out unnecessary forms.
 
 The core principles are:
 
@@ -30,12 +30,16 @@ The core principles are:
 3.  **Configurable workflow:** Sections are user-configurable rather
     than hardcoded.
 4.  **Daily organization:** Users work with a horizontally navigable set
-    of daily boards.
-5.  **Local-first:** User data is stored locally in SQLite.
-6.  **Reliable history:** Changes to one day's copy must not silently
-    change another day's data.
-7.  **Optional time tracking:** A timer is available on today's tasks,
-    but it must not dominate the interface.
+    of daily boards (`Yesterday | Today | Tomorrow`).
+5.  **Self-contained daily entries:** Every task entry on a day is an
+    independent record with its own hours. No hidden tracking or
+    cross-day linking.
+6.  **Local-first:** User data is stored locally in SQLite.
+7.  **Optional, decoupled timer:** A lightweight stopwatch is available
+    on today's tasks to measure work, with a manual **Append** action to
+    add elapsed time to a task's actual hours.
+
+------------------------------------------------------------------------
 
 ## 2. Platform and technology
 
@@ -46,8 +50,12 @@ The core principles are:
 -   Built with Electron.
 -   UI built using HTML and CSS.
 -   TypeScript for application logic.
--   SQLite database stored in the user's home/application-data
-    directory.
+-   SQLite database stored in the user's application-data directory.
+-   Installer/distribution **must not require administrator privileges**
+    (no UAC prompt). Either a per-user NSIS installer (`perMachine: false`,
+    `allowElevation: false`) or a portable `.exe` is acceptable.
+-   Keep the app snappy and dependencies lightweight (~80--100 MB
+    Electron package size is acceptable).
 
 ### 2.2 Suggested implementation choices
 
@@ -61,23 +69,28 @@ requirements:
 
   Language                            TypeScript
 
+  UI layer                            Lightweight React + Vite (or
+                                      vanilla TypeScript/HTML/CSS)
+
   Database                            SQLite
 
   SQLite library                      `better-sqlite3` or an equivalent
                                       maintained library
 
-  Drag and drop                       `dnd-kit` or an equivalent library
+  Drag and drop                       `dnd-kit` or native HTML5 drag and
+                                      drop
 
   Date utilities                      `date-fns` or equivalent
 
-  Packaging                           `electron-builder`
+  Packaging                           `electron-builder` (per-user, no
+                                      elevation)
   -----------------------------------------------------------------------
 
 Use Electron's security best practices: context isolation enabled, Node
 integration disabled in the renderer, and a narrowly scoped preload/IPC
 API.
 
-### 2.3 Local data
+### 2.3 Local data and backups
 
 Store the database under the user's application-data directory, for
 example:
@@ -89,10 +102,10 @@ example:
     exports/
 ```
 
-The exact directory and backup strategy may be finalized during
-implementation.
-
-No cloud account or remote service is required for the initial version.
+-   Automatically copy `ptt.db` once per day on app startup into
+    `%APPDATA%/ptt/backups/`, keeping the last **14** daily backups.
+-   Provide an **Open backups folder** button in Settings.
+-   No cloud account or remote service is required.
 
 ------------------------------------------------------------------------
 
@@ -108,9 +121,9 @@ Application
     ├── Section definitions
     └── Daily boards
         ├── Day
-        │   ├── Section
-        │   │   ├── Daily task entries
-        │   │   └── Time-tracking data
+        │   ├── Section (with section total hours)
+        │   │   ├── Daily task entries (independent records)
+        │   │   └── Optional stopwatch state (today only)
         │   └── ...
         └── ...
 ```
@@ -131,10 +144,17 @@ Each profile has its own:
 -   Sections and section configuration.
 -   Projects.
 -   Daily task entries and history.
--   Relevant preferences, where applicable.
+-   Relevant preferences (where applicable).
 
-Deleting a profile is destructive and should require confirmation. The
-app should clearly communicate that the profile's data will be deleted.
+Rules:
+
+-   Deleting a profile is destructive and requires confirmation that
+    clearly states the profile's data will be deleted.
+-   Deleting the **last remaining profile is allowed**. Do **not**
+    auto-create a replacement profile; instead show an empty state
+    prompting the user to create a new profile to continue using the
+    app.
+-   Remember the last active profile on restart (if one exists).
 
 ### 3.2 Projects
 
@@ -152,28 +172,27 @@ Inactive projects should not appear as normal choices for new task
 assignments, but existing historical task entries must retain their
 project association and display it correctly.
 
-The project dropdown should provide a convenient way to add a project
-without leaving the task-entry workflow.
+The project dropdown should provide a convenient inline way to add a new
+project without leaving the task-entry workflow.
 
 ------------------------------------------------------------------------
 
 ## 4. Configurable sections
 
-Sections are not hardcoded workflow states. TODO, INPROGRESS, and DAILY
-DONE are suggested default sections only.
+Sections are not hardcoded workflow states. `TODO` and `DAILY DONE` are
+default sections only.
 
 Each profile has its own section definitions.
 
 ### 4.1 Default sections
 
-A newly created profile should initially contain:
+A newly created profile initially contains **two** sections:
 
-1.  TODO
-2.  INPROGRESS
-3.  DAILY DONE
+1.  **TODO** --- Start fresh daily: **No** (deep-copy previous day)
+2.  **DAILY DONE** --- Start fresh daily: **Yes** (start empty)
 
 These are ordinary configurable sections. Users may rename, deactivate,
-delete, reorder, or create sections.
+delete, reorder, or create additional sections.
 
 ### 4.2 Section management
 
@@ -193,59 +212,67 @@ A section has at least these properties:
   ----------------------------------- -----------------------------------
   Name                                User-defined section name
 
-  Active                              Whether it appears in the daily
-                                      workspace
+  Active                              Whether it appears in active daily
+                                      workspaces
 
   Start fresh daily                   Controls how its content is
-                                      initialized on a new day
+                                      initialized when a new day becomes
+                                      Today
 
   Display order                       Position of the section in the
                                       workspace
   -----------------------------------------------------------------------
 
-Inactive sections should be hidden from the normal daily workspace but
-their historical data must be preserved.
+Historical behavior for inactive/deleted sections:
 
-Deleting a section must not silently delete its historical task entries
-or time records. The implementation must preserve historical information
-and avoid orphaned records. The exact historical display behavior for
-deleted sections can be finalized during implementation.
+-   Inactive and deleted sections are hidden from active/new days.
+-   In historical days where they already have task entries, they remain
+    visible as **muted / read-only** sections under their original name.
+-   Users **cannot** edit, add, or copy tasks out of muted/read-only
+    sections.
+-   Historical data and records are preserved without orphans.
 
 ### 4.3 Daily-start behavior
 
 Each section has a setting named **Start fresh daily** with two options.
 
+Changing this setting only applies **going forward** to newly
+initialized days; it never retroactively modifies already-existing days.
+
 #### Yes --- Start fresh
 
--   The section starts empty on a new day.
--   No task entries are automatically copied from the previous day.
+-   The section starts empty when a new day becomes Today.
+-   No task entries are automatically copied from previous days.
 -   Previous days remain unchanged and accessible.
--   Users may manually copy or move tasks into the new day.
+-   Users may manually copy or move tasks into the day.
 
-#### No --- Copy previous day
+#### No --- Deep-copy previous day
 
--   The section copies everything from the previous day's corresponding
-    section into the new day.
--   This includes task information and displayed/accumulated hours.
--   Every copied daily task entry receives a new, unique ID.
--   The new daily copy is independent of the previous day's entry.
--   Editing the new copy must not modify the previous day's copy.
--   The copied entry's estimated hours are also independent.
--   The copied hours form the starting value for the new day's entry;
-    additional work tracked that day adds to that day's value.
--   If there is no previous day's board/section content to copy, the
-    section starts empty.
+-   When a day **actually becomes Today** (first time the app runs on or
+    after that date), the section **deep-copies** all entries from the
+    **most recent previous day that has entries** in that section (so
+    weekends or skipped days do not result in an empty list).
+-   Every copied entry is a **brand-new, independent daily task entry**
+    with a new unique ID.
+-   All task fields are copied as-is: title, project, estimated hours,
+    actual hours, and notes (if enabled).
+-   The deep copy simply **appends** the copied entries to Today's
+    section; it does not overwrite or care about tasks that may already
+    have been manually added to that day.
+-   Editing, moving, or deleting the new copy never affects the source
+    day's entry, and vice versa.
+-   If there is no prior day with entries in that section, nothing is
+    copied.
 
-Copying a task into a new day is not the same as sharing a single task
-record across days. Each daily copy is independently editable and
-trackable.
+**Important model rule:** There is **no** concept of "carried-forward"
+hours and **no** silent internal tracking of copied vs. newly worked
+hours. Every task entry on a day is simply its own standalone entry with
+its own hours.
 
-**Important:** The app must distinguish carried-forward hours from newly
-tracked work internally so that reports can avoid accidentally counting
-copied hours as new work performed. The daily display may show the
-carried-forward total, as requested. CSV reporting should make the
-distinction available through clearly named fields or a documented
-reporting mode.
+**Important Tomorrow rule:** Viewing **Tomorrow** never triggers
+auto-copy. Tomorrow starts empty unless the user manually adds, copies,
+or moves tasks into it. When Tomorrow later becomes Today, auto-copy
+appends the deep-copied entries alongside anything already placed there.
 
 ------------------------------------------------------------------------
 
@@ -253,51 +280,49 @@ reporting mode.
 
 ### 5.1 Main layout
 
-The primary screen is a daily workspace.
+The primary screen is a compact daily workspace with a single top bar:
 
--   Each day is displayed as a vertical column.
--   Each active section appears within each day's column.
--   Days are navigated horizontally using left/right scrolling.
--   The current day should be easy to identify.
--   Today should be the default landing position when the app opens.
--   The user should be able to view previous and future days.
--   Sections should appear in their configured order.
--   The workspace should remain compact and avoid unnecessary visual
-    decoration.
+`[Profile ▾]` · `[Active timer pill (when running/paused)]` · `[Today]`
+· `[Export CSV]` · `[Settings ⚙]`
 
-The user should not need to open a separate history screen just to
-inspect another day. Daily history is part of the main workspace.
+Workspace columns:
+
+-   Default view shows **3 day columns**: **Yesterday | Today |
+    Tomorrow**.
+-   Each active section appears within each day's column in configured
+    display order.
+-   Today is clearly highlighted and is the default landing view.
+-   **Past days:** Scroll left to load earlier days on demand.
+-   **Future days:** Capped at **1 future day (Tomorrow)**---no infinite
+    future calendar.
+-   Deleted/deactivated sections appear in historical columns where they
+    have data, rendered muted and read-only.
+-   Users do not need a separate history screen to inspect past days.
 
 ### 5.2 Scrolling and navigation
 
--   Support horizontal navigation between days.
--   Support vertical scrolling where the content exceeds the available
-    height.
--   Avoid forcing the user through a page-by-page navigation flow.
--   Keep day headings and section names clear enough to maintain context
-    while scrolling.
+-   Horizontal navigation between days (scroll left for history, right
+    up to Tomorrow).
+-   Vertical scrolling where content exceeds available height.
+-   Quick **Today** button in the top bar to snap back to the default
+    view.
+-   Keep day headings and section names clear while scrolling.
 
-### 5.3 Daily totals
+### 5.3 Totals
 
-Each day should display a total-hours summary.
-
-The total should be derived from the daily entries according to a
-clearly defined rule. Since carried-forward hours may be present, the UI
-and reports should distinguish displayed totals from newly tracked work
-where necessary.
+-   **Section-level totals only:** Each section header displays the sum
+    of actual hours for all tasks in that section on that day.
+-   **No day-level grand total** is shown on the day column header.
 
 ### 5.4 Creating entries anywhere
 
 Users must be able to create a task entry:
 
 -   In any active section.
--   On any displayed day, including a previous day.
+-   On any displayed day (past days, Today, or Tomorrow).
 -   In a section that currently has no tasks.
--   Directly from an always-visible or readily available **Add a
-    task...** placeholder.
-
-The add-task placeholder should be ready to use and should not require
-opening a separate creation dialog.
+-   Directly from an always-visible **Add a task...** inline
+    placeholder, without opening a dialog.
 
 ------------------------------------------------------------------------
 
@@ -305,117 +330,111 @@ opening a separate creation dialog.
 
 ### 6.1 Task-entry model
 
-A task shown on a daily board is a **daily task entry**.
+Every task shown on a daily board is an independent **daily task entry**
+with its own unique ID.
 
-Each daily entry must have its own unique ID, including entries created
-by copying or carrying forward another entry.
-
-At minimum, a daily task entry should support:
+Keep v1 minimal. Each entry supports:
 
 -   Task title.
 -   Optional project.
 -   Estimated hours.
--   Accumulated/displayed hours.
+-   Actual hours (final value for the day's task).
+-   Optional notes (if enabled in Settings; off by default).
 -   Section assignment.
 -   Day/date assignment.
 -   Display order within its section.
--   Optional notes, if enabled in the task configuration.
 
-The implementation may use a separate underlying task/template entity if
-useful, but daily entries must remain independently editable.
+**No checkboxes** on tasks. Status/completion is represented by which
+section a task is placed in (e.g. moving a task to `DAILY DONE`).
 
 ### 6.2 Task creation
 
-Task creation should be consistent across sections and days.
-
--   The user can type directly into the **Add a task...** placeholder.
--   Avoid a modal dialog for ordinary task creation.
--   The global/default task-entry behavior should be consistent
-    everywhere.
--   Section-specific settings may override the default task-entry
-    behavior.
--   Project assignment is optional.
--   A project can be selected from a dropdown.
--   The project dropdown should include an add-project action.
--   Estimated hours should be editable inline.
--   Task title and other editable values should be changed inline
-    wherever practical.
+-   Type directly into the **Add a task...** placeholder; pressing
+    `Enter` creates the task immediately.
+-   Avoid modal dialogs for ordinary task creation.
+-   Project assignment is optional, selectable from a dropdown with an
+    inline add-project option.
+-   Estimated hours and actual hours can be entered/edited inline.
 
 ### 6.3 Inline editing
 
-Inline editing is the preferred interaction model.
-
-Examples:
+Inline editing is the preferred interaction model:
 
 -   Click a task title to edit it.
--   Click the displayed hours to edit the value directly.
--   Click the estimated hours to edit them.
+-   Click actual hours to edit the final hours value directly.
+-   Click estimated hours to edit them.
 -   Click the project label/dropdown to change the project.
--   Use keyboard interactions to complete edits quickly.
+-   Use `Enter` to confirm and `Escape` to cancel inline edits.
 
-Avoid opening dialogs for routine edits.
+Manual time input parsing should flexibly accept formats such as
+`2:30`, `2.5`, `90m`, or `1h 30m`, and display them according to the
+user's chosen time format setting.
 
-The UI should provide clear save/cancel behavior for inline edits,
-including sensible keyboard support such as Enter and Escape.
+Manual editing of actual hours **completely overrides** the task's
+stored hours. Whatever value the user enters is the final hours for that
+task on that day. It is completely independent of the stopwatch timer.
 
 ### 6.4 Task actions
 
-Tasks should support:
+Editable tasks support:
 
 -   Create.
--   Edit.
--   Copy.
--   Move.
+-   Edit inline.
+-   Deep copy (creates a brand-new task with new ID and copied title,
+    project, estimate, actual hours, and notes; source is untouched).
+-   Move (relocates the task and its hours to the target section/day;
+    source forgets about it).
 -   Reorder within a section.
--   Drag and drop between sections.
--   Drag and drop between days.
--   Delete, with suitable protection against accidental destructive
-    actions.
-
-Copy and move should be distinguishable. When a drag-and-drop operation
-could mean either, ask the user whether to copy or move.
-
-A copied daily entry must receive a new unique ID and independent
-editable values. A move should preserve the identity of the moved daily
-entry unless the operation crosses a boundary that explicitly creates a
-new daily copy under the defined copy semantics.
+-   Drag and drop using two always-visible handles (Move & Copy).
+-   Right-click / context menu with Move, Copy, and Delete options.
+-   Delete, with lightweight protection against accidental deletion.
 
 ### 6.5 Task display
 
-The task row should prioritize:
+Keep each task row compact and notepad-clean. Prioritize:
 
-1.  Task title.
-2.  Project, if assigned.
-3.  Accumulated/displayed hours.
-4.  Estimated hours, where space permits.
-5.  Timer control for today's entries only.
+1.  **Move** drag handle and **Copy** drag handle (always visible).
+2.  Task title.
+3.  Project badge/dropdown (if assigned or on interaction).
+4.  Actual hours (inline editable).
+5.  Estimated hours (where space permits, inline editable).
+6.  Optional stopwatch timer controls and read-only elapsed readout
+    (strictly on **Today's** entries only, positioned to the right of
+    the task).
 
-Keep the row compact. Secondary actions such as delete, copy, and other
-less frequent operations should be available through a small context
-menu or hover-revealed controls rather than permanently occupying space.
+Muted/read-only tasks in deleted/deactivated historical sections do not
+show edit, drag, or copy controls.
 
 ------------------------------------------------------------------------
 
-## 7. Timer and time tracking
+## 7. Optional stopwatch timer (Today only)
 
-Time tracking is a convenient feature attached to an individual daily
-task entry. It must not make the application feel like a dedicated
-time-tracking system.
+The timer is a lightweight, **optional stopwatch** to help users see how
+long they have spent on a task. It does **not** track session logs and
+does **not** automatically overwrite or modify a task's actual hours.
 
 ### 7.1 Availability
 
--   Timer controls are available only on today's task entries.
--   Every task in every active section on today's board can have timer
-    controls.
--   Historical and future task entries must not display active timer
-    controls.
--   The timer should be accessible directly from the task row.
--   No separate timer page is required.
+-   Timer controls appear **strictly on Today's** active task entries,
+    to the right of each task row.
+-   Past and future day entries never display timer controls.
+-   No separate timer dashboard/page is required.
 
-### 7.2 Single active timer
+### 7.2 Decoupled from actual hours
 
-Only one timer may run across the entire application, including all
-profiles.
+-   The timer shows its own **separate read-only elapsed readout**
+    (e.g. `00:24:15`).
+-   The timer never modifies actual hours on its own and ignores any
+    manual edits to the task's actual hours.
+-   Provide an explicit **Append** button that adds the timer's elapsed
+    time onto the task's actual hours.
+-   **No session history / session log** is stored in the database or
+    exported to CSV.
+
+### 7.3 Single active timer
+
+Only **one** timer may run across the entire application (including all
+profiles).
 
 When a user starts a timer on a task:
 
@@ -423,169 +442,121 @@ When a user starts a timer on a task:
 2.  Start the selected task's timer.
 3.  Update the UI immediately.
 
-This prevents overlapping timers and accidental double-counting.
+Switching profiles or scrolling away from Today must not stop the active
+timer.
 
-Switching profiles or navigating between days must not accidentally stop
-the active timer. The active timer remains associated with its original
-task entry.
+### 7.4 Controls and persistence
 
-### 7.3 Timer controls
+-   Contextual controls: **Start**, **Pause**, **Resume**,
+    **Stop/Reset**, and **Append**.
+-   Store timestamps (`started_at`) and accumulated elapsed milliseconds
+    rather than relying on a tick counter.
+-   **Keep running while the app is closed:** Because elapsed time is
+    computed from timestamps, closing and reopening the app includes the
+    time spent closed.
+-   Recover timer state safely on startup.
+-   **Midnight rollover:** If a timer is running when midnight passes,
+    it stays attached to the original day's entry until stopped/appended.
+-   **Moving a timed task off Today:** Moving a task from Today to a
+    past or future day is allowed, and automatically **stops** its timer
+    since timers are strictly for Today.
 
-Provide contextual controls:
-
-  Timer state   Primary control
-  ------------- -----------------
-  Not running   Start
-  Running       Pause
-  Paused        Resume
-
-Provide an End/Stop action to finish the current timing session and save
-its elapsed time.
-
-Ending a timer does not automatically move the task to another section.
-Task movement remains a separate user action.
-
-### 7.4 Time calculation and persistence
-
--   Store timestamps for timer sessions rather than relying on a counter
-    that increments once per second.
--   Calculate elapsed time from timestamps.
--   Persist timer state so that application closure or a restart does
-    not lose the active/paused session.
--   On application startup, recover the timer state safely.
--   Starting another task pauses the previous task's timer and records
-    the elapsed interval.
--   Timer operations must not create overlapping active sessions.
-
-### 7.5 Manual time editing
-
-Users must be able to edit accumulated hours inline, whether or not the
-timer was used.
-
-Manual editing must be supported for historical entries as well as
-today's entries.
-
-The application should preserve enough underlying time-tracking
-information to distinguish timer-recorded work, manual adjustments, and
-carried-forward values where practical.
-
-### 7.6 Time format
+### 7.5 Time display format
 
 Provide a setting for displaying hours as either:
 
--   Hours and minutes, e.g. `2:30`.
--   Decimal hours, e.g. `2.50`.
+-   Hours and minutes, e.g. `2:30`.
+-   Decimal hours, e.g. `2.50`.
 
-The stored duration should use a consistent numeric representation,
-preferably integer seconds or another precise duration unit. Formatting
-should happen at the UI/reporting layer.
+Store durations internally as integer seconds. Format at the UI and
+reporting layers.
 
 ------------------------------------------------------------------------
 
 ## 8. Drag and drop
 
-Drag and drop is a core interaction, not an advanced feature.
+Drag and drop is a core interaction.
 
-Support:
-
--   Reordering tasks within the same section and day.
--   Moving tasks between sections on the same day.
--   Copying tasks between sections on the same day.
--   Moving tasks between different days.
--   Copying tasks between different days.
-
-When the operation is ambiguous, show a compact **Move / Copy** choice
-after the drop.
-
-The user should receive clear visual feedback about the destination
-section/day.
-
-Drag-and-drop must preserve task data and time history according to the
-selected operation. A copy must create a new daily entry ID and
-independent values. A move must not silently duplicate or lose time.
+-   Every editable task row shows **two always-visible drag handles**:
+    -   **Move handle:** Reorders within a section, or moves the task to
+        another section or day (source loses the task and its hours;
+        target is its new home).
+    -   **Copy handle:** Deep-copies the task (title, project, estimate,
+        actual hours, notes) with a new unique ID to the target section
+        or day (source is completely untouched).
+-   Because the handle itself specifies the intent, **no Move / Copy
+    popover is needed** after dropping.
+-   Show clear visual drop-zone feedback (highlighting target section/day
+    and indicating `Move` vs. `Copy`).
+-   Also provide a right-click context menu for Copy, Move, and Delete
+    when dragging long distances is inconvenient.
 
 ------------------------------------------------------------------------
 
 ## 9. Reports and CSV export
 
-Users must be able to export task/time data to CSV.
+Users can export daily task data to CSV via the **Export CSV** action in
+the top bar.
 
-### 9.1 Report selection
+### 9.1 Report filters and options
 
-Support:
+-   Selected month.
+-   Custom date range.
+-   Project filter (all or selected projects).
+-   Section filter (all or selected sections).
+-   Checkbox: **Always export decimal hours for Excel** (unchecked by
+    default, so hours follow the current UI display setting: `2:30` or
+    `2.50`).
+-   Native Windows **Save As** dialog for destination.
 
--   A selected month.
--   A custom date range.
--   Project-based reporting.
--   Data across all sections.
--   Data from selected sections, where practical.
+### 9.2 CSV contents
 
-The CSV should include section information so that users can filter and
-group the data in Excel.
+-   Export **one row per daily task entry**, with hours **exported as
+    is**.
+-   **No session logs** and **no carried-forward vs. newly-tracked
+    calculations or splitting.**
+-   Include a header row.
 
-### 9.2 Suggested CSV fields
+Columns:
 
-At minimum, consider:
-
--   Profile.
--   Date.
--   Section.
--   Project.
--   Task title.
--   Estimated hours.
--   Displayed/accumulated hours.
--   Newly tracked hours.
--   Carried-forward hours.
-
-Where timer sessions are available, also consider:
-
--   Session start timestamp.
--   Session end timestamp.
--   Session duration.
--   Whether the time was timer-recorded or manually entered/adjusted.
-
-Use consistent date and numeric formats suitable for spreadsheet
-applications. Include a header row.
-
-The report must not accidentally count carried-forward values as newly
-performed work. Clearly label the relevant columns.
+-   Profile
+-   Date
+-   Section
+-   Project
+-   Task title
+-   Estimated hours
+-   Actual hours
+-   Notes (if enabled)
 
 ------------------------------------------------------------------------
 
 ## 10. Settings
 
-Settings should be straightforward and should not interrupt normal task
-entry.
+Settings should be accessible via a clean drawer/modal from the top bar
+and must not interrupt normal task entry.
 
-### 10.1 Profile-level settings
+### 10.1 Profile & app settings
 
--   Profile management.
+-   Profile management (create, rename, switch, delete).
 -   Section management.
 -   Project management.
--   Time display format.
+-   Time display format (`H:MM` or decimal `0.00`).
+-   Theme: **Light mode (default)**, Dark mode (and optionally Follow
+    system).
+-   Optional Notes field toggle (off by default).
+-   Backups: **Open backups folder** button.
 
 ### 10.2 Section settings
 
 -   Name.
--   Active/inactive.
--   Start fresh daily: Yes/No.
--   Task-entry overrides, where supported.
+-   Active / inactive.
+-   Start fresh daily: Yes / No.
 -   Display order.
 
 ### 10.3 Project settings
 
 -   Project name.
--   Active/inactive.
-
-### 10.4 Task-entry configuration
-
-Provide global/default task-entry behavior.
-
-Sections may override supported task-entry settings. Avoid requiring
-users to configure every section independently.
-
-The initial task-entry experience should remain minimal. Advanced fields
-and options should not clutter the normal task row.
+-   Active / inactive.
 
 ------------------------------------------------------------------------
 
@@ -593,198 +564,130 @@ and options should not clutter the normal task row.
 
 ### 11.1 Instant-save experience
 
-The UI should feel immediate.
-
-Recommended behavior:
-
 1.  Update the visible UI optimistically after a user action.
-2.  Queue the corresponding database write.
-3.  Serialize writes where needed to preserve ordering and consistency.
-4.  Use SQLite transactions for related changes.
-5.  Reconcile the UI and show a clear error if persistence fails.
-
-A write queue or lightweight in-memory state layer may be used. Avoid
-introducing unnecessary infrastructure or a separate database server.
+2.  Queue and serialize the corresponding SQLite write.
+3.  Use SQLite transactions for multi-record operations (moves, copies,
+    reordering, auto-copy initialization).
+4.  Reconcile the UI and show a clear error if persistence fails.
 
 ### 11.2 SQLite
 
-Recommended SQLite configuration:
-
--   Enable WAL mode where appropriate.
+-   Enable WAL mode.
 -   Use transactions for multi-record operations.
--   Add indexes for common lookups, such as profile, date, section,
-    project, and task-entry IDs.
+-   Index common lookups (profile, date, section, project).
 -   Enforce foreign-key relationships.
--   Use stable unique IDs for profiles, sections, projects, daily
-    entries, and time sessions.
+-   Use stable unique IDs for profiles, sections, projects, and daily
+    task entries.
 
 ### 11.3 Data integrity requirements
 
--   A daily copy must not share mutable time or estimate fields with its
-    source entry.
--   Editing one day's copy must not change another day's copy.
--   Historical days must remain stable when future days are created.
--   Section rename/deactivation/deletion must not corrupt historical
-    records.
--   A timer must never have more than one active task across the
-    application.
--   Moving or copying entries must be transactional where multiple
-    records are affected.
--   Application restart must not lose persisted task changes or timer
-    state.
+-   Every daily task entry is independent; editing one entry never
+    changes another entry on any day.
+-   Historical days remain stable when future days are initialized.
+-   Section rename/deactivation/deletion preserves historical records
+    and shows deleted/inactive sections read-only in past days.
+-   Never allow more than one active timer across the entire app.
+-   Application closure and restart preserve all persisted tasks and
+    timer state (including elapsed time while closed).
 
 ------------------------------------------------------------------------
 
-## 12. UX and interaction requirements
+## 12. UX and interaction guidelines
 
-These principles apply throughout the application.
-
-### 12.1 Notepad-like simplicity
-
--   Compact layout.
--   Minimal navigation.
--   Fast inline task entry.
--   Inline editing wherever practical.
--   Avoid unnecessary dialogs.
--   Avoid oversized cards and excessive whitespace.
--   Avoid making the user configure advanced options before using the
-    app.
-
-### 12.2 Keyboard usability
-
-Support sensible keyboard interactions for:
-
--   Creating a task.
--   Confirming an inline edit.
--   Cancelling an inline edit.
--   Moving between editable fields.
--   Navigating the daily workspace where practical.
-
-Keyboard shortcuts should be discoverable and must not conflict with
-normal text editing.
-
-### 12.3 Visual behavior
-
--   Make the current day easy to identify.
--   Keep section headings clear.
--   Keep task rows compact and readable.
--   Reveal infrequent actions only when needed.
--   Provide clear drag-and-drop feedback.
--   Use consistent interactions in every section and day.
-
-### 12.4 Avoid unnecessary complexity
-
-Do not introduce:
-
--   Mandatory project assignment.
--   Mandatory task priority.
--   Separate task-creation pages.
--   A dedicated timer dashboard.
--   Complex workflows for ordinary task movement.
--   Confirmation dialogs for routine, reversible actions.
+-   Compact, calm, notepad-like layout with minimal whitespace and no
+    oversized cards.
+-   Inline task creation and inline editing everywhere; avoid dialogs
+    for routine actions.
+-   No checkboxes, no mandatory project, no mandatory priority, no day
+    grand totals, no session-log screens.
+-   Sensible keyboard support (`Enter` to save/create, `Escape` to
+    cancel, `Tab` between fields).
+-   Clear visual distinction for Today and for muted/read-only history
+    sections.
+-   Light theme by default; dark theme toggle in Settings.
 
 ------------------------------------------------------------------------
 
-## 13. Initial scope and implementation priorities
+## 13. Implementation priorities
 
 ### Priority 1 --- Core application
 
--   Electron Windows application.
--   SQLite persistence.
--   Profile creation, rename, switching, and deletion.
--   Default sections and configurable section management.
--   Project creation and active/inactive behavior.
--   Daily workspace with horizontal day navigation.
--   Daily fresh/copy-previous-day behavior.
--   Inline task creation and editing.
--   Copy/move between days and sections.
--   Instant-save behavior.
+-   Electron Windows app + SQLite (`better-sqlite3`) + daily backups.
+-   Profile CRUD (including empty state when last profile is deleted).
+-   Default sections (`TODO` copy, `DAILY DONE` fresh) + section
+    management + read-only historical display.
+-   Project CRUD + inline add inside project dropdown.
+-   3-column daily workspace (`Yesterday | Today | Tomorrow`), left
+    scroll for history, Today auto-copy from most recent day with
+    entries (appending to Today).
+-   Section-level totals only.
+-   Inline task creation, inline editing, flexible time input parsing,
+    optional Notes toggle.
+-   Two always-visible drag handles (Move & Copy) + right-click menu.
+-   Light/dark theme + `H:MM` / decimal format setting.
 
-### Priority 2 --- Time tracking
+### Priority 2 --- Optional stopwatch timer
 
--   Single active timer across the application.
--   Timer controls on today's tasks only.
--   Automatic pause of the previous timer when another starts.
--   Pause, resume, and end.
--   Inline manual time editing.
--   Timer recovery after application restart.
--   Hours/minutes and decimal display formats.
+-   Per-task stopwatch strictly on Today's tasks (right side of row).
+-   Single active timer across the entire app.
+-   Separate read-only elapsed readout + explicit **Append** button.
+-   Start / Pause / Resume / Stop, persisted via timestamps (continues
+    running when app is closed).
+-   Stop timer when moving a task off Today.
+-   Active timer indicator when scrolled away or on another profile.
 
-### Priority 3 --- Reporting and refinement
+### Priority 3 --- CSV export & packaging
 
--   Monthly CSV export.
--   Custom date-range CSV export.
--   Project and section filtering.
--   Clear separation of carried-forward hours and newly tracked hours.
--   UX refinement and keyboard interactions.
+-   CSV export dialog (month, custom range, project/section filters,
+    "Always export decimals for Excel" checkbox, native Save As).
+-   Per-user Windows packaging with no admin/UAC prompt.
+-   Keyboard and visual polish.
 
 ------------------------------------------------------------------------
 
 ## 14. Acceptance criteria
 
-The initial implementation should be considered functionally complete
-when the following are true:
-
-1.  A user can create and switch between independent profiles.
-2.  A profile starts with TODO, INPROGRESS, and DAILY DONE, but these
-    are not hardcoded special states.
+1.  A user can create, rename, switch, and delete profiles, including
+    deleting the last profile (showing a create-profile empty state).
+2.  A new profile defaults to `TODO` (copy) and `DAILY DONE` (fresh).
 3.  A user can create, rename, activate/deactivate, reorder, and delete
     sections.
-4.  Each section can be configured to start fresh or copy the previous
-    day's content.
-5.  A section configured to copy carries forward task details and
-    displayed hours.
-6.  Each carried-forward daily task entry has a new unique ID and
-    independent estimates/time values.
-7.  A user can add a task directly in any section on any day.
-8.  A task can exist without a project.
-9.  A user can add a project from the task's project dropdown.
-10. Task title, project, estimated hours, and accumulated hours can be
-    edited inline where applicable.
-11. Tasks can be reordered, copied, and moved within and between
-    days/sections.
-12. A copy does not share mutable daily-entry data with its source.
-13. Timer controls appear on today's tasks and not on historical/future
-    tasks.
-14. Starting a timer automatically pauses any other running timer,
-    including one in another profile.
-15. Timer state survives application restart.
-16. Manual time editing works independently of the timer.
-17. Users can export monthly and custom-range CSV reports.
-18. Reports include section and project information and do not confuse
-    carried-forward hours with newly tracked work.
-19. Normal task entry and editing do not require navigating through
-    complex forms or dialogs.
-20. Task changes are persisted reliably in the local SQLite database.
+4.  Auto-copy triggers only when a day becomes Today, copies from the
+    most recent day with entries in that section, and appends new
+    independent entries without overwriting existing tasks.
+5.  Tomorrow starts empty unless the user manually places tasks there.
+6.  Deleted/deactivated sections appear muted and read-only in past days
+    with data; muted tasks cannot be edited or copied.
+7.  Every day shows section-level total hours only (no day-level total).
+8.  Users can add tasks inline in any active section on any displayed
+    day.
+9.  Tasks have no checkboxes; project is optional with inline project
+    creation inside the dropdown.
+10. Title, project, estimated hours, and actual hours are inline
+    editable; manual time edit accepts flexible formats (`2:30`, `2.5`,
+    `90m`, `1h 30m`) and completely overrides stored hours.
+11. Every editable task shows two always-visible drag handles (Move and
+    Copy) with no Move/Copy popover on drop, plus a right-click menu.
+12. Deep copy creates an independent entry with a new ID and leaves the
+    source untouched; move relocates the entry and its hours.
+13. Optional stopwatch controls appear strictly on Today's tasks, with a
+    separate read-only readout and an explicit **Append** button.
+14. Only one timer runs across the entire app; timer ignores manual
+    edits to actual hours and keeps counting while the app is closed.
+15. Moving a task with a running timer off Today stops its timer.
+16. No session logs or carried-forward tracking exist anywhere in the
+    app or CSV.
+17. CSV export writes one row per daily task entry with hours as-is,
+    supports filters, follows the UI format by default, and includes an
+    "Always export decimals for Excel" checkbox.
+18. Light mode is default with a dark mode setting.
+19. Daily automatic SQLite backups keep the last 14 copies.
+20. Windows packaging installs/runs without admin privileges (no UAC
+    prompt).
 
 ------------------------------------------------------------------------
 
-## 15. Decisions intentionally left open
-
-The following details can be finalized during UI/technical design
-without blocking the core product definition:
-
--   Exact visual theme, typography, and spacing.
--   Exact number of days initially visible in the workspace.
--   Whether future days are created on demand or shown automatically.
--   Exact keyboard shortcut assignments.
--   Whether deleted sections are shown in historical boards under their
-    old names or a deleted-section label.
--   Exact behavior when a user changes a section's daily-start setting
-    after days already exist.
--   Whether task notes and additional optional fields are included in
-    the first release.
--   Backup frequency and restore UX.
--   Whether reports export one row per daily task or one row per
-    individual time session by default.
--   Exact conflict/recovery UI for database write failures.
-
-These decisions should be made consistently with the product's central
-principle: **keep PTT compact, predictable, and easy to use.**
-
-------------------------------------------------------------------------
-
-## 16. Guiding product rule
+## 15. Guiding product rule
 
 When deciding whether to add a feature or interaction, ask:
 
@@ -792,6 +695,3 @@ When deciding whether to add a feature or interaction, ask:
 > making the interface more complicated?
 
 If not, keep it out of the primary workflow.
-
-PTT should remain a simple notepad first, with configurable sections,
-daily history, and time tracking available when needed.
