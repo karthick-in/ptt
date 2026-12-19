@@ -230,6 +230,8 @@ Historical behavior for inactive/deleted sections:
     visible as **muted / read-only** sections under their original name.
 -   Users **cannot** edit, add, or copy tasks out of muted/read-only
     sections.
+-   Deleting a section shows a simple confirmation: *"Remove this section
+    from active days? Existing history will remain read-only."*
 -   Historical data and records are preserved without orphans.
 
 ### 4.3 Daily-start behavior
@@ -282,8 +284,8 @@ appends the deep-copied entries alongside anything already placed there.
 
 The primary screen is a compact daily workspace with a single top bar:
 
-`[Profile ▾]` · `[Active timer pill (when running/paused)]` · `[Today]`
-· `[Export CSV]` · `[Settings ⚙]`
+`[Profile ▾]` · `[Active timer pill (always visible when running/paused)]`
+· `[Today]` · `[Export CSV]` · `[Settings ⚙]`
 
 Workspace columns:
 
@@ -448,15 +450,19 @@ timer.
 ### 7.4 Controls and persistence
 
 -   Contextual controls: **Start**, **Pause**, **Resume**,
-    **Stop/Reset**, and **Append**.
+    **Stop/Reset** (discards without appending), and **Append** (adds
+    the elapsed time to the task's actual hours and resets the timer to
+    `0:00`).
 -   Store timestamps (`started_at`) and accumulated elapsed milliseconds
     rather than relying on a tick counter.
 -   **Keep running while the app is closed:** Because elapsed time is
     computed from timestamps, closing and reopening the app includes the
     time spent closed.
 -   Recover timer state safely on startup.
--   **Midnight rollover:** If a timer is running when midnight passes,
-    it stays attached to the original day's entry until stopped/appended.
+-   **Midnight rollover:** When midnight passes, the timer **stops on
+    the previous day**. If that task's section has deep-copy enabled,
+    the timer resumes on **Today's** deep-copied entry. If the section
+    starts fresh, the timer simply stays stopped on the previous day.
 -   **Moving a timed task off Today:** Moving a task from Today to a
     past or future day is allowed, and automatically **stops** its timer
     since timers are strictly for Today.
@@ -671,10 +677,14 @@ and must not interrupt normal task entry.
 12. Deep copy creates an independent entry with a new ID and leaves the
     source untouched; move relocates the entry and its hours.
 13. Optional stopwatch controls appear strictly on Today's tasks, with a
-    separate read-only readout and an explicit **Append** button.
+    separate read-only readout, an explicit **Append** button (adds
+    elapsed time to actual hours and resets timer to `0:00`), and an
+    active timer pill in the top bar whenever a timer is running/paused.
 14. Only one timer runs across the entire app; timer ignores manual
     edits to actual hours and keeps counting while the app is closed.
-15. Moving a task with a running timer off Today stops its timer.
+15. On midnight rollover, the timer stops on Yesterday and resumes on
+    Today's copied task if its section has deep-copy enabled. Moving a
+    task with a running timer off Today stops its timer.
 16. No session logs or carried-forward tracking exist anywhere in the
     app or CSV.
 17. CSV export writes one row per daily task entry with hours as-is,
