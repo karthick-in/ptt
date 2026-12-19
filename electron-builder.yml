@@ -1,0 +1,31 @@
+appId: com.local.ptt
+productName: PTT
+copyright: Copyright © PTT
+npmRebuild: false
+directories:
+  output: release
+files:
+  - dist/**/*
+  - package.json
+  - "!node_modules/better-sqlite3/deps/**"
+  - "!node_modules/better-sqlite3/src/**"
+  - "!node_modules/better-sqlite3/binding.gyp"
+  - "!node_modules/better-sqlite3/prebuilds/**"
+  - "node_modules/better-sqlite3/prebuilds/win32-x64.node"
+asarUnpack:
+  - "node_modules/better-sqlite3/prebuilds/win32-x64.node"
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  requestedExecutionLevel: asInvoker
+  artifactName: ptt-setup-${version}.${ext}
+nsis:
+  oneClick: true
+  perMachine: false
+  allowElevation: false
+  allowToChangeInstallationDirectory: false
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: PTT

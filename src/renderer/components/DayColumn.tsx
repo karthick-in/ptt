@@ -1,0 +1,114 @@
+import React from 'react';
+import { formatDayHeading } from '../../shared/dates';
+import type { DayBoard, Project, TaskEntry, TimeFormat } from '../../shared/types';
+import { SectionBlock } from './SectionBlock';
+import type { ActiveDragState, DragMode } from './TaskRow';
+
+interface DayColumnProps {
+  day: DayBoard;
+  today: string;
+  projects: Project[];
+  timeFormat: TimeFormat;
+  notesEnabled: boolean;
+  activeDrag: ActiveDragState | null;
+  dropTarget: { date: string; sectionId: string; index: number } | null;
+  columnRef?: (el: HTMLDivElement | null) => void;
+  onDragStart: (e: React.DragEvent, task: TaskEntry, mode: DragMode) => void;
+  onDragEnd: () => void;
+  onUpdateDropTarget: (date: string, sectionId: string, index: number) => void;
+  onDropInSection: (date: string, sectionId: string, index: number) => void;
+  onCreateTask: (date: string, sectionId: string, title: string) => Promise<void>;
+  onUpdateTask: (patch: {
+    id: string;
+    title?: string;
+    projectId?: string | null;
+    estimatedSeconds?: number;
+    actualSeconds?: number;
+    notes?: string;
+  }) => Promise<void>;
+  onCreateProject: (name: string) => Promise<Project>;
+  onStartTimer: (taskId: string) => void;
+  onPauseTimer: (taskId: string) => void;
+  onStopTimer: (taskId: string) => void;
+  onAppendTimer: (taskId: string) => void;
+  onContextMenu: (e: React.MouseEvent, task: TaskEntry) => void;
+  onInvalidInput: (msg: string) => void;
+}
+
+export const DayColumn: React.FC<DayColumnProps> = ({
+  day,
+  today,
+  projects,
+  timeFormat,
+  notesEnabled,
+  activeDrag,
+  dropTarget,
+  columnRef,
+  onDragStart,
+  onDragEnd,
+  onUpdateDropTarget,
+  onDropInSection,
+  onCreateTask,
+  onUpdateTask,
+  onCreateProject,
+  onStartTimer,
+  onPauseTimer,
+  onStopTimer,
+  onAppendTimer,
+  onContextMenu,
+  onInvalidInput
+}) => {
+  const heading = formatDayHeading(day.date, today);
+  const isToday = day.date === today;
+
+  return (
+    <div
+      className={`day-column ${isToday ? 'is-today' : ''}`}
+      data-date={day.date}
+      ref={columnRef}
+    >
+      <div className="day-column-header">
+        <div className="day-heading-left">
+          <span className="day-heading-title">{heading.label}</span>
+          <span className="day-heading-sub">{heading.sublabel}</span>
+        </div>
+        {heading.relation === 'tomorrow' && <span className="day-heading-badge">Planned</span>}
+      </div>
+
+      <div className="day-column-body">
+        {day.sections.length === 0 ? (
+          <div style={{ padding: '16px 8px', color: 'var(--text-muted)', fontSize: '12px' }}>
+            No active sections. Create one in Settings.
+          </div>
+        ) : (
+          day.sections.map((boardSection) => (
+            <SectionBlock
+              key={boardSection.section.id}
+              date={day.date}
+              isToday={isToday}
+              boardSection={boardSection}
+              projects={projects}
+              timeFormat={timeFormat}
+              notesEnabled={notesEnabled}
+              activeDrag={activeDrag}
+              dropTarget={dropTarget}
+              onDragStart={onDragStart}
+              onDragEnd={onDragEnd}
+              onUpdateDropTarget={onUpdateDropTarget}
+              onDropInSection={onDropInSection}
+              onCreateTask={onCreateTask}
+              onUpdateTask={onUpdateTask}
+              onCreateProject={onCreateProject}
+              onStartTimer={onStartTimer}
+              onPauseTimer={onPauseTimer}
+              onStopTimer={onStopTimer}
+              onAppendTimer={onAppendTimer}
+              onContextMenu={onContextMenu}
+              onInvalidInput={onInvalidInput}
+            />
+          ))
+        )}
+      </div>
+    </div>
+  );
+};
