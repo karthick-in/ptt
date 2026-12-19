@@ -16,6 +16,7 @@ import { DailyWorkspace } from './components/DailyWorkspace';
 import { EmptyProfileState } from './components/EmptyProfileState';
 import { ExportCsvModal } from './components/ExportCsvModal';
 import { CloseIcon } from './components/Icons';
+import type { NewTaskDraft } from './components/SectionBlock';
 import { SettingsDrawer } from './components/SettingsDrawer';
 import { TopBar } from './components/TopBar';
 import type { DragMode } from './components/TaskRow';
@@ -389,10 +390,18 @@ export const App: React.FC = () => {
   // ---- Tasks ----
 
   const handleCreateTask = useCallback(
-    async (date: string, sectionId: string, title: string) => {
+    async (draft: NewTaskDraft) => {
       if (!activeProfileId) return;
       try {
-        await window.ptt.createTask({ profileId: activeProfileId, sectionId, date, title });
+        await window.ptt.createTask({
+          profileId: activeProfileId,
+          sectionId: draft.sectionId,
+          date: draft.date,
+          title: draft.title,
+          projectId: draft.projectId,
+          actualSeconds: draft.actualSeconds,
+          estimatedSeconds: draft.estimatedSeconds
+        });
         await reloadCurrentDays(activeProfileId);
       } catch (err) {
         pushToast(err instanceof Error ? err.message : 'Failed to add task.', true);

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, session, shell } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import type Database from 'better-sqlite3';
@@ -165,6 +165,19 @@ if (!gotLock) {
   });
 
   void app.whenReady().then(() => {
+    if (!process.env.VITE_DEV_SERVER_URL) {
+      session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
+        callback({
+          responseHeaders: {
+            ...details.responseHeaders,
+            'Content-Security-Policy': [
+              "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;"
+            ]
+          }
+        });
+      });
+    }
+
     dbPaths = resolveDbPaths(app.getPath('appData'));
     db = openDatabase(dbPaths);
     runDailyBackup(db, dbPaths, 14);

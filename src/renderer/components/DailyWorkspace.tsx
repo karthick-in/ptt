@@ -2,6 +2,7 @@ import React, { useCallback, useRef, useState } from 'react';
 import type { DayBoard, Project, TaskEntry, TimeFormat } from '../../shared/types';
 import { DayColumn } from './DayColumn';
 import { ChevronLeftIcon } from './Icons';
+import type { NewTaskDraft } from './SectionBlock';
 import type { ActiveDragState, DragMode } from './TaskRow';
 
 interface DailyWorkspaceProps {
@@ -21,7 +22,7 @@ interface DailyWorkspaceProps {
     targetSectionId: string,
     targetIndex: number
   ) => void;
-  onCreateTask: (date: string, sectionId: string, title: string) => Promise<void>;
+  onCreateTask: (draft: NewTaskDraft) => Promise<void>;
   onUpdateTask: (patch: {
     id: string;
     title?: string;

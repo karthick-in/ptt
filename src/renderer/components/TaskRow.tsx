@@ -165,7 +165,7 @@ export const TaskRow: React.FC<TaskRowProps> = ({
               onDragStart={(e) => onDragStart(e, task, 'move')}
               onDragEnd={onDragEnd}
             >
-              <GripIcon />
+              <GripIcon size={13} />
             </span>
             <span
               className="drag-handle is-copy"
@@ -175,10 +175,22 @@ export const TaskRow: React.FC<TaskRowProps> = ({
               onDragStart={(e) => onDragStart(e, task, 'copy')}
               onDragEnd={onDragEnd}
             >
-              <CopyIcon />
+              <CopyIcon size={12} />
             </span>
           </div>
         )}
+
+        <ProjectDropdown
+          projectId={task.projectId}
+          projectName={task.projectName}
+          projectIsActive={task.projectIsActive}
+          projects={projects}
+          readOnly={readOnly}
+          onSelect={(projectId) => {
+            void onUpdateTask({ id: task.id, projectId });
+          }}
+          onCreateProject={onCreateProject}
+        />
 
         <div className="task-title-wrap">
           {editingField === 'title' ? (
@@ -200,21 +212,12 @@ export const TaskRow: React.FC<TaskRowProps> = ({
               {task.title}
             </span>
           )}
-
-          <ProjectDropdown
-            projectId={task.projectId}
-            projectName={task.projectName}
-            projectIsActive={task.projectIsActive}
-            projects={projects}
-            readOnly={readOnly}
-            onSelect={(projectId) => {
-              void onUpdateTask({ id: task.id, projectId });
-            }}
-            onCreateProject={onCreateProject}
-          />
         </div>
+      </div>
 
+      <div className="task-controls-line">
         <div className="task-meta">
+          <span className="meta-label">Hrs</span>
           {editingField === 'actual' ? (
             <input
               type="text"
@@ -232,18 +235,23 @@ export const TaskRow: React.FC<TaskRowProps> = ({
               className={`time-chip tabular ${task.actualSeconds === 0 ? 'is-empty' : ''} ${readOnly ? 'is-readonly' : ''}`}
               onClick={() => startEdit('actual')}
               disabled={readOnly}
-              title={readOnly ? 'Actual hours' : 'Actual hours (click to edit — overrides stored value)'}
+              title={
+                readOnly
+                  ? 'Actual hours'
+                  : 'Actual hours (click to edit — accepts 2:30, 2.5, 90m, 1h 30m)'
+              }
             >
               {task.actualSeconds === 0 ? (readOnly ? '—' : actualText) : actualText}
             </button>
           )}
 
+          <span className="meta-label" style={{ marginLeft: 4 }}>Est</span>
           {editingField === 'est' ? (
             <input
               type="text"
               className="inline-input inline-input-time"
               value={draft}
-              placeholder="est"
+              placeholder={timeFormat === 'decimal' ? '0.00' : '0:00'}
               onChange={(e) => setDraft(e.target.value)}
               onBlur={() => void commitEdit()}
               onKeyDown={(e) => handleInputKey(e)}
@@ -257,20 +265,27 @@ export const TaskRow: React.FC<TaskRowProps> = ({
               disabled={readOnly}
               title={readOnly ? 'Estimated hours' : 'Estimated hours (click to edit)'}
             >
-              {estText ? `/${estText}` : readOnly ? '' : 'est'}
+              {estText || (readOnly ? '—' : '0:00')}
             </button>
           )}
         </div>
 
         {isToday && !readOnly && (
-          <div className="task-timer" title="Optional stopwatch — click Append to add elapsed time to actual hours">
-            {(timer || elapsedMs > 0) && (
-              <span
-                className={`timer-readout tabular ${timer?.status === 'running' ? 'is-running' : timer?.status === 'paused' ? 'is-paused' : ''}`}
-              >
-                {formatStopwatch(elapsedMs)}
-              </span>
-            )}
+          <div
+            className="task-timer"
+            title="Optional stopwatch — click Add to append elapsed time to Hrs and reset"
+          >
+            <span
+              className={`timer-readout tabular ${
+                timer?.status === 'running'
+                  ? 'is-running'
+                  : timer?.status === 'paused'
+                    ? 'is-paused'
+                    : ''
+              }`}
+            >
+              {formatStopwatch(elapsedMs)}
+            </span>
 
             {timer?.status === 'running' ? (
               <button
@@ -279,7 +294,7 @@ export const TaskRow: React.FC<TaskRowProps> = ({
                 title="Pause timer"
                 onClick={() => onPauseTimer(task.id)}
               >
-                <PauseIcon />
+                <PauseIcon size={10} />
               </button>
             ) : (
               <button
@@ -288,7 +303,7 @@ export const TaskRow: React.FC<TaskRowProps> = ({
                 title={timer?.status === 'paused' ? 'Resume timer' : 'Start timer'}
                 onClick={() => onStartTimer(task.id)}
               >
-                <PlayIcon />
+                <PlayIcon size={10} />
               </button>
             )}
 
@@ -297,7 +312,7 @@ export const TaskRow: React.FC<TaskRowProps> = ({
                 <button
                   type="button"
                   className="timer-btn is-append"
-                  title="Append elapsed time to actual hours and reset timer"
+                  title="Append elapsed time to actual hours and reset timer to 00:00:00"
                   onClick={() => onAppendTimer(task.id)}
                 >
                   <PlusIcon size={10} />
@@ -309,7 +324,7 @@ export const TaskRow: React.FC<TaskRowProps> = ({
                   title="Stop & reset timer (discard without appending)"
                   onClick={() => onStopTimer(task.id)}
                 >
-                  <StopIcon />
+                  <StopIcon size={9} />
                 </button>
               </>
             )}

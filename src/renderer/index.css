@@ -642,8 +642,9 @@ button {
 .task-row {
   display: flex;
   flex-direction: column;
+  gap: 3px;
   border-bottom: 1px solid var(--border);
-  padding: 4px 2px;
+  padding: 6px 3px;
   background: transparent;
   transition: background 0.1s;
 }
@@ -671,14 +672,28 @@ button {
 .task-main-line {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   min-height: 24px;
+}
+
+.task-controls-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-left: 44px;
+  min-height: 22px;
+  flex-wrap: wrap;
+}
+
+.task-row.is-readonly .task-controls-line {
+  padding-left: 3px;
 }
 
 .drag-handles {
   display: inline-flex;
   align-items: center;
-  gap: 1px;
+  gap: 2px;
   flex-shrink: 0;
 }
 
@@ -686,20 +701,21 @@ button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 18px;
+  width: 19px;
   height: 22px;
-  border: none;
+  border: 1px solid transparent;
   border-radius: 3px;
   background: transparent;
-  color: var(--text-muted);
+  color: var(--text-secondary);
   padding: 0;
   cursor: grab;
-  transition: color 0.1s, background 0.1s;
+  transition: color 0.1s, background 0.1s, border-color 0.1s;
 }
 
 .drag-handle:hover {
   color: var(--accent);
-  background: var(--bg-hover);
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
 }
 
 .drag-handle.is-copy {
@@ -709,6 +725,7 @@ button {
 .drag-handle.is-copy:hover {
   color: var(--copy-accent);
   background: var(--copy-soft);
+  border-color: var(--copy-border);
 }
 
 .drag-handle:active {
@@ -720,17 +737,17 @@ button {
   min-width: 70px;
   display: flex;
   align-items: center;
-  gap: 5px;
-  flex-wrap: wrap;
 }
 
 .task-title-text {
-  font-size: 12.75px;
+  font-size: 13px;
+  font-weight: 500;
   color: var(--text-primary);
   cursor: text;
   word-break: break-word;
-  padding: 1px 3px;
+  padding: 1px 4px;
   border-radius: 3px;
+  flex: 1;
 }
 
 .task-title-text:hover {
@@ -740,6 +757,7 @@ button {
 .task-row.is-readonly .task-title-text {
   cursor: default;
   color: var(--text-secondary);
+  font-weight: 400;
 }
 
 .task-row.is-readonly .task-title-text:hover {
@@ -763,8 +781,10 @@ button {
 }
 
 .inline-input-time {
-  width: 56px;
+  width: 52px;
+  height: 21px;
   text-align: right;
+  font-size: 11.5px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -778,49 +798,54 @@ button {
 .project-badge {
   display: inline-flex;
   align-items: center;
-  height: 18px;
-  max-width: 110px;
+  gap: 3px;
+  height: 21px;
+  max-width: 108px;
   padding: 0 6px;
-  border: none;
-  border-radius: 999px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
   background: var(--project-bg);
   color: var(--project-text);
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 500;
   white-space: nowrap;
+}
+
+.project-badge-text {
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .project-badge:hover {
-  filter: brightness(0.95);
+  border-color: var(--border-strong);
+  background: var(--bg-hover);
 }
 
 .project-badge.is-empty {
-  background: transparent;
+  background: var(--bg-subtle);
   color: var(--text-muted);
-  border: 1px dashed transparent;
-  padding: 0 4px;
-  opacity: 0;
-  transition: opacity 0.12s;
+  border: 1px solid var(--border);
+  font-weight: 400;
 }
 
-.task-row:hover .project-badge.is-empty,
-.project-badge.is-empty:focus-visible,
-.project-badge.is-empty.is-open {
-  opacity: 1;
+.project-badge.is-empty:hover,
+.project-badge.is-open {
+  color: var(--text-primary);
   border-color: var(--border-strong);
+  background: var(--bg-hover);
 }
 
 .project-badge.is-readonly {
   cursor: default;
+  border-color: transparent;
 }
 
 .project-popover {
   position: absolute;
   top: calc(100% + 3px);
   left: 0;
-  min-width: 180px;
+  min-width: 185px;
   background: var(--bg-surface);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
@@ -842,23 +867,31 @@ button {
   flex-shrink: 0;
 }
 
+.meta-label {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  font-weight: 500;
+  user-select: none;
+}
+
 .time-chip {
-  min-width: 36px;
-  height: 22px;
-  padding: 0 4px;
-  border: 1px solid transparent;
-  border-radius: 3px;
-  background: transparent;
-  font-size: 12px;
+  min-width: 44px;
+  height: 21px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  font-size: 11.5px;
   font-weight: 600;
   color: var(--text-primary);
   text-align: right;
   white-space: nowrap;
+  transition: background 0.1s, border-color 0.1s;
 }
 
-.time-chip:hover {
-  background: var(--bg-hover);
-  border-color: var(--border);
+.time-chip:hover:not(:disabled) {
+  background: var(--bg-surface);
+  border-color: var(--accent);
 }
 
 .time-chip.is-empty {
@@ -867,30 +900,22 @@ button {
 }
 
 .time-chip.is-est {
-  font-weight: 400;
-  font-size: 11px;
-  color: var(--text-muted);
-  min-width: 30px;
+  font-weight: 500;
+  color: var(--text-secondary);
 }
 
 .time-chip.is-readonly {
   cursor: default;
-  color: var(--text-secondary);
-}
-
-.time-chip.is-readonly:hover {
-  background: transparent;
   border-color: transparent;
+  background: transparent;
+  color: var(--text-secondary);
 }
 
 /* Today Stopwatch (strictly decoupled) */
 .task-timer {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  margin-left: 2px;
-  padding-left: 5px;
-  border-left: 1px solid var(--border);
+  gap: 3px;
   flex-shrink: 0;
 }
 
@@ -898,21 +923,30 @@ button {
   font-family: 'Cascadia Mono', 'Consolas', 'Segoe UI', monospace;
   font-size: 11px;
   color: var(--text-muted);
-  padding: 1px 4px;
-  border-radius: 3px;
+  padding: 2px 5px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
   user-select: none;
   white-space: nowrap;
+  line-height: 15px;
 }
 
 .timer-readout.is-running {
   color: var(--timer-running);
   background: var(--timer-running-bg);
+  border-color: #f5c969;
   font-weight: 600;
 }
 
+[data-theme='dark'] .timer-readout.is-running {
+  border-color: #7c5812;
+}
+
 .timer-readout.is-paused {
-  color: var(--text-secondary);
+  color: var(--text-primary);
   background: var(--timer-paused-bg);
+  border-color: var(--border-strong);
   font-weight: 600;
 }
 
@@ -920,30 +954,30 @@ button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
+  width: 21px;
+  height: 21px;
   padding: 0;
-  border: 1px solid transparent;
-  border-radius: 3px;
-  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
   color: var(--text-secondary);
 }
 
 .timer-btn:hover {
   background: var(--bg-hover);
+  border-color: var(--border-strong);
   color: var(--text-primary);
 }
 
 .timer-btn.is-play:hover {
   color: var(--accent);
   background: var(--accent-soft);
+  border-color: var(--accent-border);
 }
 
 .timer-btn.is-pause {
   color: var(--timer-running);
-}
-
-.timer-btn.is-pause:hover {
+  border-color: #f5c969;
   background: var(--timer-running-bg);
 }
 
@@ -964,12 +998,13 @@ button {
 
 .timer-btn.is-stop:hover {
   color: var(--danger);
+  border-color: var(--danger-border);
   background: var(--danger-bg);
 }
 
 /* Optional Notes line */
 .task-notes-line {
-  padding: 2px 4px 2px 44px;
+  padding: 1px 4px 1px 44px;
 }
 
 .task-notes-text {
@@ -1015,16 +1050,20 @@ button {
 .add-task-row {
   display: flex;
   align-items: center;
-  padding: 3px 2px 2px 40px;
+  gap: 4px;
+  padding: 6px 3px 2px;
+  margin-top: 2px;
+  border-top: 1px dashed var(--border);
 }
 
 .add-task-input {
-  width: 100%;
+  flex: 1;
+  min-width: 80px;
   height: 24px;
   padding: 0 6px;
-  border: 1px solid transparent;
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: transparent;
+  background: var(--bg-subtle);
   color: var(--text-primary);
   font-size: 12.5px;
   outline: none;
@@ -1036,12 +1075,66 @@ button {
 }
 
 .add-task-input:hover {
-  background: var(--bg-subtle);
+  background: var(--bg-surface);
+  border-color: var(--border-strong);
 }
 
 .add-task-input:focus {
   background: var(--bg-surface);
   border-color: var(--border-focus);
+}
+
+.add-time-input {
+  width: 44px;
+  height: 24px;
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font-size: 11px;
+  text-align: right;
+  outline: none;
+}
+
+.add-time-input:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-surface);
+}
+
+.add-time-input:focus {
+  border-color: var(--border-focus);
+  background: var(--bg-surface);
+}
+
+.add-time-input::placeholder {
+  color: var(--text-muted);
+}
+
+.add-task-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.add-task-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.add-task-btn:disabled {
+  background: var(--bg-subtle);
+  border-color: var(--border);
+  color: var(--text-muted);
+  cursor: default;
 }
 
 /* ---- Empty Profile State ---- */

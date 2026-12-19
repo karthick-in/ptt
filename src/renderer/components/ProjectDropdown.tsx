@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { Project } from '../../shared/types';
-import { PlusIcon } from './Icons';
+import { ChevronDownIcon, PlusIcon } from './Icons';
 
 interface ProjectDropdownProps {
   projectId: string | null;
@@ -47,8 +47,11 @@ export const ProjectDropdown: React.FC<ProjectDropdownProps> = ({
   if (readOnly) {
     if (!projectName) return null;
     return (
-      <span className="project-badge is-readonly" title={projectIsActive === false ? `${projectName} (inactive)` : projectName}>
-        {projectName}
+      <span
+        className="project-badge is-readonly"
+        title={projectIsActive === false ? `${projectName} (inactive)` : projectName}
+      >
+        <span className="project-badge-text">{projectName}</span>
       </span>
     );
   }
@@ -80,11 +83,12 @@ export const ProjectDropdown: React.FC<ProjectDropdownProps> = ({
           projectName
             ? projectIsActive === false
               ? `${projectName} (inactive — click to change)`
-              : `Project: ${projectName}`
-            : 'Assign project'
+              : `Project: ${projectName} (click to change)`
+            : 'Select or add project'
         }
       >
-        {projectName ?? '+ project'}
+        <span className="project-badge-text">{projectName ?? 'Project'}</span>
+        <ChevronDownIcon size={10} />
       </button>
 
       {open && (
@@ -127,7 +131,7 @@ export const ProjectDropdown: React.FC<ProjectDropdownProps> = ({
             <input
               type="text"
               className="dropdown-add-input"
-              placeholder="Add project..."
+              placeholder="New project..."
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               autoFocus

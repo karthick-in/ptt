@@ -1,7 +1,18 @@
 import React, { useState } from 'react';
 import type { DayBoardSection, Project, TaskEntry, TimeFormat } from '../../shared/types';
-import { formatDuration } from '../../shared/time';
+import { formatDuration, parseDurationInput } from '../../shared/time';
+import { PlusIcon } from './Icons';
+import { ProjectDropdown } from './ProjectDropdown';
 import { TaskRow, type ActiveDragState, type DragMode } from './TaskRow';
+
+export interface NewTaskDraft {
+  date: string;
+  sectionId: string;
+  title: string;
+  projectId: string | null;
+  actualSeconds: number;
+  estimatedSeconds: number;
+}
 
 interface SectionBlockProps {
   date: string;
@@ -16,7 +27,7 @@ interface SectionBlockProps {
   onDragEnd: () => void;
   onUpdateDropTarget: (date: string, sectionId: string, index: number) => void;
   onDropInSection: (date: string, sectionId: string, index: number) => void;
-  onCreateTask: (date: string, sectionId: string, title: string) => Promise<void>;
+  onCreateTask: (draft: NewTaskDraft) => Promise<void>;
   onUpdateTask: (patch: {
     id: string;
     title?: string;
@@ -59,6 +70,11 @@ export const SectionBlock: React.FC<SectionBlockProps> = ({
 }) => {
   const { section, readOnly, tasks, totalSeconds } = boardSection;
   const [newTitle, setNewTitle] = useState('');
+  const [newProjectId, setNewProjectId] = useState<string | null>(null);
+  const [newActual, setNewActual] = useState('');
+  const [newEst, setNewEst] = useState('');
+
+  const selectedProject = newProjectId ? projects.find((p) => p.id === newProjectId) ?? null : null;
 
   const isTargetHere =
     !readOnly &&
@@ -67,15 +83,44 @@ export const SectionBlock: React.FC<SectionBlockProps> = ({
     dropTarget.date === date &&
     dropTarget.sectionId === section.id;
 
-  const handleAddKeyDown = async (e: React.KeyboardEvent<HTMLInputElement>) => {
+  const submitNewTask = async () => {
+    const trimmed = newTitle.trim();
+    if (!trimmed) return;
+
+    const actualSec = parseDurationInput(newActual);
+    if (actualSec === null) {
+      onInvalidInput(`Could not parse "${newActual}". Try 2:30, 2.5, 90m, or 1h 30m.`);
+      return;
+    }
+    const estSec = parseDurationInput(newEst);
+    if (estSec === null) {
+      onInvalidInput(`Could not parse "${newEst}". Try 2:30, 2.5, 90m, or 1h 30m.`);
+      return;
+    }
+
+    setNewTitle('');
+    setNewActual('');
+    setNewEst('');
+    setNewProjectId(null);
+
+    await onCreateTask({
+      date,
+      sectionId: section.id,
+      title: trimmed,
+      projectId: newProjectId,
+      actualSeconds: actualSec,
+      estimatedSeconds: estSec
+    });
+  };
+
+  const handleAddKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {
       e.preventDefault();
-      const trimmed = newTitle.trim();
-      if (!trimmed) return;
-      setNewTitle('');
-      await onCreateTask(date, section.id, trimmed);
+      void submitNewTask();
     } else if (e.key === 'Escape') {
       setNewTitle('');
+      setNewActual('');
+      setNewEst('');
       e.currentTarget.blur();
     }
   };
@@ -84,7 +129,6 @@ export const SectionBlock: React.FC<SectionBlockProps> = ({
     if (readOnly || !activeDrag) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = activeDrag.mode === 'copy' ? 'copy' : 'move';
-    // Only default to end of section if hovering below tasks
     const targetEl = e.target as HTMLElement;
     if (!targetEl.closest('[data-task-id]')) {
       onUpdateDropTarget(date, section.id, tasks.length);
@@ -119,11 +163,7 @@ export const SectionBlock: React.FC<SectionBlockProps> = ({
     .join(' ');
 
   return (
-    <section
-      className={blockClass}
-      onDragOver={handleSectionDragOver}
-      onDrop={handleDrop}
-    >
+    <section className={blockClass} onDragOver={handleSectionDragOver} onDrop={handleDrop}>
       <div className="section-header">
         <div className="section-header-left">
           <span className="section-name">{section.name}</span>
@@ -177,14 +217,50 @@ export const SectionBlock: React.FC<SectionBlockProps> = ({
 
         {!readOnly && (
           <div className="add-task-row">
+            <ProjectDropdown
+              projectId={newProjectId}
+              projectName={selectedProject?.name ?? null}
+              projectIsActive={selectedProject?.isActive ?? null}
+              projects={projects}
+              readOnly={false}
+              onSelect={setNewProjectId}
+              onCreateProject={onCreateProject}
+            />
             <input
               type="text"
               className="add-task-input"
               placeholder="Add a task..."
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
-              onKeyDown={(e) => void handleAddKeyDown(e)}
+              onKeyDown={handleAddKeyDown}
             />
+            <input
+              type="text"
+              className="add-time-input tabular"
+              placeholder={timeFormat === 'decimal' ? 'hrs' : '0:00'}
+              title="Optional starting hours (e.g. 1:30 or 1.5)"
+              value={newActual}
+              onChange={(e) => setNewActual(e.target.value)}
+              onKeyDown={handleAddKeyDown}
+            />
+            <input
+              type="text"
+              className="add-time-input tabular"
+              placeholder="est"
+              title="Optional estimated hours (e.g. 2:00 or 2)"
+              value={newEst}
+              onChange={(e) => setNewEst(e.target.value)}
+              onKeyDown={handleAddKeyDown}
+            />
+            <button
+              type="button"
+              className="add-task-btn"
+              title="Add task (Enter)"
+              disabled={!newTitle.trim()}
+              onClick={() => void submitNewTask()}
+            >
+              <PlusIcon size={12} />
+            </button>
           </div>
         )}
       </div>

@@ -1,7 +1,7 @@
 import React from 'react';
 import { formatDayHeading } from '../../shared/dates';
 import type { DayBoard, Project, TaskEntry, TimeFormat } from '../../shared/types';
-import { SectionBlock } from './SectionBlock';
+import { SectionBlock, type NewTaskDraft } from './SectionBlock';
 import type { ActiveDragState, DragMode } from './TaskRow';
 
 interface DayColumnProps {
@@ -17,7 +17,7 @@ interface DayColumnProps {
   onDragEnd: () => void;
   onUpdateDropTarget: (date: string, sectionId: string, index: number) => void;
   onDropInSection: (date: string, sectionId: string, index: number) => void;
-  onCreateTask: (date: string, sectionId: string, title: string) => Promise<void>;
+  onCreateTask: (draft: NewTaskDraft) => Promise<void>;
   onUpdateTask: (patch: {
     id: string;
     title?: string;
