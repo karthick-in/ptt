@@ -8,6 +8,7 @@ import type {
   Project,
   Section,
   TaskEntry,
+  TaskSortBy,
   WorkspaceBootstrap
 } from '../shared/types';
 import { ConfirmDialog } from './components/ConfirmDialog';
@@ -609,6 +610,22 @@ export const App: React.FC = () => {
     [activeProfileId, activeTimerPill, waitPendingCreate, reloadCurrentDays, pushToast]
   );
 
+  const handleSortSection = useCallback(
+    async (date: string, sectionId: string, sortBy: TaskSortBy) => {
+      if (!activeProfileId) return;
+      try {
+        if (pendingCreatesRef.current.size > 0) {
+          await Promise.allSettled(Array.from(pendingCreatesRef.current.values()));
+        }
+        await window.ptt.sortTasksInSection(activeProfileId, sectionId, date, sortBy);
+        await reloadCurrentDays(activeProfileId);
+      } catch (err) {
+        pushToast(err instanceof Error ? err.message : 'Failed to sort tasks.', true);
+      }
+    },
+    [activeProfileId, reloadCurrentDays, pushToast]
+  );
+
   // ---- Timers ----
 
   const handleStartTimer = useCallback(
@@ -778,6 +795,7 @@ export const App: React.FC = () => {
             e.preventDefault();
             setContextMenu({ x: e.clientX, y: e.clientY, task });
           }}
+          onSortSection={(date, sectionId, sortBy) => void handleSortSection(date, sectionId, sortBy)}
           onInvalidInput={(msg) => pushToast(msg, true)}
         />
       )}

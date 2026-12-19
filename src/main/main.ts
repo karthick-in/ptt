@@ -10,6 +10,7 @@ import type {
   CsvExportOptions,
   MoveOrCopyTaskInput,
   Section,
+  TaskSortBy,
   UpdateTaskInput
 } from '../shared/types';
 
@@ -88,6 +89,11 @@ function registerIpcHandlers(): void {
   );
   ipcMain.handle('ptt:copyTask', (_e, input: MoveOrCopyTaskInput) =>
     requireService().copyTask(input)
+  );
+  ipcMain.handle(
+    'ptt:sortTasksInSection',
+    (_e, profileId: string, sectionId: string, date: string, sortBy: TaskSortBy) =>
+      requireService().sortTasksInSection(profileId, sectionId, date, sortBy)
   );
 
   ipcMain.handle('ptt:startTimer', (_e, taskId: string) => requireService().startTimer(taskId));

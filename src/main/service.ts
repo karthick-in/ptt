@@ -14,6 +14,7 @@ import type {
   Project,
   Section,
   TaskEntry,
+  TaskSortBy,
   TaskTimerState,
   ThemeSetting,
   TimeFormat,
@@ -1074,6 +1075,90 @@ export class PttService {
 
     tx();
     return this.getTaskById(newId);
+  }
+
+  sortTasksInSection(
+    profileId: string,
+    sectionId: string,
+    date: string,
+    sortBy: TaskSortBy
+  ): void {
+    this.assertEditableSection(sectionId);
+
+    const tx = this.db.transaction(() => {
+      const rows = this.db
+        .prepare(
+          `SELECT te.id, te.title, te.estimated_seconds, te.actual_seconds,
+                  te.sort_order, te.created_at, p.name as project_name
+           FROM task_entries te
+           LEFT JOIN projects p ON p.id = te.project_id
+           WHERE te.profile_id = ? AND te.section_id = ? AND te.date = ?
+           ORDER BY te.sort_order ASC, te.created_at ASC`
+        )
+        .all(profileId, sectionId, date) as Array<{
+        id: string;
+        title: string;
+        estimated_seconds: number;
+        actual_seconds: number;
+        sort_order: number;
+        created_at: number;
+        project_name: string | null;
+      }>;
+
+      if (rows.length < 2) return;
+
+      const cmpText = (a: string, b: string) =>
+        a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+
+      const sorted = [...rows].sort((a, b) => {
+        let result = 0;
+        switch (sortBy) {
+          case 'project-asc':
+          case 'project-desc': {
+            const aEmpty = !a.project_name;
+            const bEmpty = !b.project_name;
+            // Always place unassigned tasks at the bottom
+            if (aEmpty !== bEmpty) return aEmpty ? 1 : -1;
+            if (!aEmpty && !bEmpty) {
+              result = cmpText(a.project_name!, b.project_name!);
+              if (sortBy === 'project-desc') result = -result;
+            }
+            if (result === 0) result = cmpText(a.title, b.title);
+            break;
+          }
+          case 'title-asc':
+            result = cmpText(a.title, b.title);
+            break;
+          case 'title-desc':
+            result = -cmpText(a.title, b.title);
+            break;
+          case 'hours-asc':
+            result = a.actual_seconds - b.actual_seconds;
+            break;
+          case 'hours-desc':
+            result = b.actual_seconds - a.actual_seconds;
+            break;
+          case 'est-asc':
+            result = a.estimated_seconds - b.estimated_seconds;
+            break;
+          case 'est-desc':
+            result = b.estimated_seconds - a.estimated_seconds;
+            break;
+        }
+        if (result !== 0) return result;
+        if (a.sort_order !== b.sort_order) return a.sort_order - b.sort_order;
+        return a.created_at - b.created_at;
+      });
+
+      this.normalizeSortOrders(
+        profileId,
+        sectionId,
+        date,
+        sorted.map((r) => r.id)
+      );
+    });
+
+    tx();
   }
 
   // ---- Stopwatch Timers (strictly Today only, single running timer across entire app) ----

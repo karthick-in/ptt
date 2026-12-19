@@ -1,5 +1,5 @@
 import React, { useCallback, useRef, useState } from 'react';
-import type { DayBoard, Project, TaskEntry, TimeFormat } from '../../shared/types';
+import type { DayBoard, Project, TaskEntry, TaskSortBy, TimeFormat } from '../../shared/types';
 import { DayColumn } from './DayColumn';
 import { ChevronLeftIcon } from './Icons';
 import type { NewTaskDraft } from './SectionBlock';
@@ -41,6 +41,7 @@ interface DailyWorkspaceProps {
   onStopTimer: (taskId: string) => void;
   onAppendTimer: (taskId: string) => void;
   onContextMenu: (e: React.MouseEvent, task: TaskEntry) => void;
+  onSortSection: (date: string, sectionId: string, sortBy: TaskSortBy) => void;
   onInvalidInput: (msg: string) => void;
 }
 
@@ -67,6 +68,7 @@ export const DailyWorkspace: React.FC<DailyWorkspaceProps> = ({
   onStopTimer,
   onAppendTimer,
   onContextMenu,
+  onSortSection,
   onInvalidInput
 }) => {
   const [activeDrag, setActiveDrag] = useState<ActiveDragState | null>(null);
@@ -173,6 +175,7 @@ export const DailyWorkspace: React.FC<DailyWorkspaceProps> = ({
           onStopTimer={onStopTimer}
           onAppendTimer={onAppendTimer}
           onContextMenu={onContextMenu}
+          onSortSection={onSortSection}
           onInvalidInput={onInvalidInput}
         />
       ))}

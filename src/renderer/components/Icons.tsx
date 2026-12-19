@@ -153,3 +153,21 @@ export const ChevronLeftIcon: React.FC<IconProps> = ({ size = 13, className }) =
     <path d="M10 4l-4 4 4 4" />
   </svg>
 );
+
+export const SortIcon: React.FC<IconProps> = ({ size = 12, className }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 16 16"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.5"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={className}
+    aria-hidden="true"
+  >
+    <path d="M5 3v10M2.8 5.2 5 3l2.2 2.2" />
+    <path d="M11 13V3M8.8 10.8 11 13l2.2-2.2" />
+  </svg>
+);

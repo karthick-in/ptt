@@ -1,6 +1,6 @@
 import React from 'react';
 import { formatDayHeading } from '../../shared/dates';
-import type { DayBoard, Project, TaskEntry, TimeFormat } from '../../shared/types';
+import type { DayBoard, Project, TaskEntry, TaskSortBy, TimeFormat } from '../../shared/types';
 import { SectionBlock, type NewTaskDraft } from './SectionBlock';
 import type { ActiveDragState, DragMode } from './TaskRow';
 
@@ -36,6 +36,7 @@ interface DayColumnProps {
   onStopTimer: (taskId: string) => void;
   onAppendTimer: (taskId: string) => void;
   onContextMenu: (e: React.MouseEvent, task: TaskEntry) => void;
+  onSortSection: (date: string, sectionId: string, sortBy: TaskSortBy) => void;
   onInvalidInput: (msg: string) => void;
 }
 
@@ -64,6 +65,7 @@ export const DayColumn: React.FC<DayColumnProps> = ({
   onStopTimer,
   onAppendTimer,
   onContextMenu,
+  onSortSection,
   onInvalidInput
 }) => {
   const heading = formatDayHeading(day.date, today);
@@ -117,6 +119,7 @@ export const DayColumn: React.FC<DayColumnProps> = ({
               onStopTimer={onStopTimer}
               onAppendTimer={onAppendTimer}
               onContextMenu={onContextMenu}
+              onSortSection={onSortSection}
               onInvalidInput={onInvalidInput}
             />
           ))

@@ -1,6 +1,15 @@
 export type ThemeSetting = 'light' | 'dark' | 'system';
 export type TimeFormat = 'hhmm' | 'decimal';
 export type TimerStatus = 'running' | 'paused';
+export type TaskSortBy =
+  | 'project-asc'
+  | 'project-desc'
+  | 'title-asc'
+  | 'title-desc'
+  | 'hours-asc'
+  | 'hours-desc'
+  | 'est-asc'
+  | 'est-desc';
 
 export interface AppSettings {
   theme: ThemeSetting;
@@ -188,6 +197,12 @@ export interface PttApi {
   deleteTask: (id: string) => Promise<void>;
   moveTask: (input: MoveOrCopyTaskInput) => Promise<{ stoppedTimer: boolean }>;
   copyTask: (input: MoveOrCopyTaskInput) => Promise<TaskEntry>;
+  sortTasksInSection: (
+    profileId: string,
+    sectionId: string,
+    date: string,
+    sortBy: TaskSortBy
+  ) => Promise<void>;
 
   // Timers (Today only)
   startTimer: (taskId: string) => Promise<ActiveTimerPill | null>;

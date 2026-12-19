@@ -692,6 +692,57 @@ button {
   color: var(--text-inverse);
 }
 
+.section-header-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.sort-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.sort-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 21px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  transition: background 0.1s, border-color 0.1s, color 0.1s;
+}
+
+.sort-btn:hover:not(:disabled),
+.sort-btn.is-open {
+  background: var(--bg-surface);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.sort-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.sort-popover {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  min-width: 175px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  padding: 4px;
+  z-index: 140;
+}
+
 .section-total {
   font-size: 11.5px;
   font-weight: 700;

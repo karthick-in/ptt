@@ -1,8 +1,20 @@
-import React, { useRef, useState } from 'react';
-import type { DayBoardSection, Project, TaskEntry, TimeFormat } from '../../shared/types';
+import React, { useEffect, useRef, useState } from 'react';
+import type { DayBoardSection, Project, TaskEntry, TaskSortBy, TimeFormat } from '../../shared/types';
 import { formatDuration, parseDurationInput } from '../../shared/time';
+import { SortIcon } from './Icons';
 import { ProjectDropdown } from './ProjectDropdown';
 import { TaskRow, type ActiveDragState, type DragMode } from './TaskRow';
+
+const SORT_OPTIONS: Array<{ value: TaskSortBy; label: string }> = [
+  { value: 'project-asc', label: 'Project (A → Z)' },
+  { value: 'project-desc', label: 'Project (Z → A)' },
+  { value: 'title-asc', label: 'Task name (A → Z)' },
+  { value: 'title-desc', label: 'Task name (Z → A)' },
+  { value: 'hours-asc', label: 'Hours (Low → High)' },
+  { value: 'hours-desc', label: 'Hours (High → Low)' },
+  { value: 'est-asc', label: 'Est. hours (Low → High)' },
+  { value: 'est-desc', label: 'Est. hours (High → Low)' }
+];
 
 export interface NewTaskDraft {
   date: string;
@@ -46,6 +58,7 @@ interface SectionBlockProps {
   onStopTimer: (taskId: string) => void;
   onAppendTimer: (taskId: string) => void;
   onContextMenu: (e: React.MouseEvent, task: TaskEntry) => void;
+  onSortSection: (date: string, sectionId: string, sortBy: TaskSortBy) => void;
   onInvalidInput: (msg: string) => void;
 }
 
@@ -75,13 +88,34 @@ export const SectionBlock: React.FC<SectionBlockProps> = ({
   onStopTimer,
   onAppendTimer,
   onContextMenu,
+  onSortSection,
   onInvalidInput
 }) => {
   const { section, readOnly, tasks, totalSeconds } = boardSection;
   const [newProjectId, setNewProjectId] = useState<string | null>(null);
   const [newActual, setNewActual] = useState('');
   const [newEst, setNewEst] = useState('');
+  const [sortOpen, setSortOpen] = useState(false);
   const addInputRef = useRef<HTMLInputElement>(null);
+  const sortWrapRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!sortOpen) return;
+    const onDocDown = (e: MouseEvent) => {
+      if (sortWrapRef.current && !sortWrapRef.current.contains(e.target as Node)) {
+        setSortOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSortOpen(false);
+    };
+    window.addEventListener('mousedown', onDocDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('mousedown', onDocDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [sortOpen]);
 
   const selectedProject = newProjectId ? projects.find((p) => p.id === newProjectId) ?? null : null;
 
@@ -178,9 +212,44 @@ export const SectionBlock: React.FC<SectionBlockProps> = ({
             </span>
           ) : null}
         </div>
-        <span className="section-total tabular" title={`Total hours in ${section.name}`}>
-          {formatDuration(totalSeconds, timeFormat)}
-        </span>
+        <div className="section-header-right">
+          {!readOnly && (
+            <div className="sort-wrap" ref={sortWrapRef}>
+              <button
+                type="button"
+                className={`sort-btn ${sortOpen ? 'is-open' : ''}`}
+                disabled={tasks.length < 2}
+                title={tasks.length < 2 ? 'Add at least 2 tasks to sort' : `Sort tasks in ${section.name}`}
+                aria-label={`Sort tasks in ${section.name}`}
+                onClick={() => setSortOpen((o) => !o)}
+              >
+                <SortIcon size={12} />
+              </button>
+
+              {sortOpen && (
+                <div className="sort-popover">
+                  <div className="context-menu-label">Sort by</div>
+                  {SORT_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      className="dropdown-item"
+                      onClick={() => {
+                        setSortOpen(false);
+                        onSortSection(date, section.id, opt.value);
+                      }}
+                    >
+                      <span>{opt.label}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+          <span className="section-total tabular" title={`Total hours in ${section.name}`}>
+            {formatDuration(totalSeconds, timeFormat)}
+          </span>
+        </div>
       </div>
 
       <div className="section-tasks">

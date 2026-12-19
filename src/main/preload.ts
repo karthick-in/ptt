@@ -29,6 +29,8 @@ const api: PttApi = {
   deleteTask: (id) => ipcRenderer.invoke('ptt:deleteTask', id),
   moveTask: (input) => ipcRenderer.invoke('ptt:moveTask', input),
   copyTask: (input) => ipcRenderer.invoke('ptt:copyTask', input),
+  sortTasksInSection: (profileId, sectionId, date, sortBy) =>
+    ipcRenderer.invoke('ptt:sortTasksInSection', profileId, sectionId, date, sortBy),
 
   startTimer: (taskId) => ipcRenderer.invoke('ptt:startTimer', taskId),
   pauseTimer: (taskId) => ipcRenderer.invoke('ptt:pauseTimer', taskId),
