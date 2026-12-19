@@ -12,6 +12,8 @@ interface DailyWorkspaceProps {
   timeFormat: TimeFormat;
   notesEnabled: boolean;
   loadingOlder: boolean;
+  autoFocusTaskId: string | null;
+  onAutoFocusHandled: (taskId: string) => void;
   scrollContainerRef: React.RefObject<HTMLDivElement | null>;
   dayRefs: React.MutableRefObject<Map<string, HTMLDivElement>>;
   onLoadOlderDays: () => void;
@@ -22,7 +24,9 @@ interface DailyWorkspaceProps {
     targetSectionId: string,
     targetIndex: number
   ) => void;
-  onCreateTask: (draft: NewTaskDraft) => Promise<void>;
+  onInstantCreateTask: (draft: NewTaskDraft) => void;
+  onLiveTitleSave: (taskId: string, title: string) => void;
+  onDeleteEmptyTask: (taskId: string) => Promise<void>;
   onUpdateTask: (patch: {
     id: string;
     title?: string;
@@ -47,11 +51,15 @@ export const DailyWorkspace: React.FC<DailyWorkspaceProps> = ({
   timeFormat,
   notesEnabled,
   loadingOlder,
+  autoFocusTaskId,
+  onAutoFocusHandled,
   scrollContainerRef,
   dayRefs,
   onLoadOlderDays,
   onMoveOrCopyDrop,
-  onCreateTask,
+  onInstantCreateTask,
+  onLiveTitleSave,
+  onDeleteEmptyTask,
   onUpdateTask,
   onCreateProject,
   onStartTimer,
@@ -143,6 +151,8 @@ export const DailyWorkspace: React.FC<DailyWorkspaceProps> = ({
           projects={projects}
           timeFormat={timeFormat}
           notesEnabled={notesEnabled}
+          autoFocusTaskId={autoFocusTaskId}
+          onAutoFocusHandled={onAutoFocusHandled}
           activeDrag={activeDrag}
           dropTarget={dropTarget}
           columnRef={(el) => {
@@ -153,7 +163,9 @@ export const DailyWorkspace: React.FC<DailyWorkspaceProps> = ({
           onDragEnd={handleDragEnd}
           onUpdateDropTarget={handleUpdateDropTarget}
           onDropInSection={handleDropInSection}
-          onCreateTask={onCreateTask}
+          onInstantCreateTask={onInstantCreateTask}
+          onLiveTitleSave={onLiveTitleSave}
+          onDeleteEmptyTask={onDeleteEmptyTask}
           onUpdateTask={onUpdateTask}
           onCreateProject={onCreateProject}
           onStartTimer={onStartTimer}

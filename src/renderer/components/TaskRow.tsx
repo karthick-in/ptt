@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { Project, TaskEntry, TimeFormat } from '../../shared/types';
 import {
   computeElapsedMs,
@@ -28,9 +28,14 @@ interface TaskRowProps {
   timeFormat: TimeFormat;
   notesEnabled: boolean;
   isDragging: boolean;
+  autoFocusTitle?: boolean;
+  onAutoFocusHandled?: (taskId: string) => void;
+  onTitleEnter?: () => void;
   onDragStart: (e: React.DragEvent, task: TaskEntry, mode: DragMode) => void;
   onDragEnd: () => void;
   onDragOverRow: (e: React.DragEvent) => void;
+  onLiveTitleSave: (taskId: string, title: string) => void;
+  onDeleteEmptyTask: (taskId: string) => Promise<void>;
   onUpdateTask: (patch: {
     id: string;
     title?: string;
@@ -56,9 +61,14 @@ export const TaskRow: React.FC<TaskRowProps> = ({
   timeFormat,
   notesEnabled,
   isDragging,
+  autoFocusTitle = false,
+  onAutoFocusHandled,
+  onTitleEnter,
   onDragStart,
   onDragEnd,
   onDragOverRow,
+  onLiveTitleSave,
+  onDeleteEmptyTask,
   onUpdateTask,
   onCreateProject,
   onStartTimer,
@@ -68,20 +78,58 @@ export const TaskRow: React.FC<TaskRowProps> = ({
   onContextMenu,
   onInvalidInput
 }) => {
-  const [editingField, setEditingField] = useState<'none' | 'title' | 'actual' | 'est' | 'notes'>('none');
-  const [draft, setDraft] = useState('');
+  const [editingField, setEditingField] = useState<'none' | 'title' | 'actual' | 'est' | 'notes'>(
+    () => (autoFocusTitle ? 'title' : 'none')
+  );
+  const [draft, setDraft] = useState(() => (autoFocusTitle ? task.title : ''));
+  const [isFreshCreate, setIsFreshCreate] = useState(autoFocusTitle);
+  const titleInputRef = useRef<HTMLInputElement>(null);
+  const saveTimerRef = useRef<number | null>(null);
+  const committedRef = useRef(false);
 
   const timer = task.timer;
   const isTimerRunning = isToday && !readOnly && timer?.status === 'running';
   const now = useNow(isTimerRunning);
   const elapsedMs = isToday && !readOnly ? computeElapsedMs(timer, now) : 0;
 
+  // Handle seamless focus handoff when newly created by typing in "Add a task..."
   useEffect(() => {
-    setEditingField('none');
-  }, [task.id]);
+    if (autoFocusTitle) {
+      committedRef.current = false;
+      setIsFreshCreate(true);
+      setEditingField('title');
+      setDraft(task.title);
+      requestAnimationFrame(() => {
+        const el = titleInputRef.current;
+        if (el) {
+          el.focus();
+          const len = el.value.length;
+          el.setSelectionRange(len, len);
+        }
+        onAutoFocusHandled?.(task.id);
+      });
+    }
+  }, [autoFocusTitle, task.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    return () => {
+      if (saveTimerRef.current !== null) {
+        window.clearTimeout(saveTimerRef.current);
+      }
+    };
+  }, []);
+
+  const clearDebounce = () => {
+    if (saveTimerRef.current !== null) {
+      window.clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+  };
 
   const startEdit = (field: 'title' | 'actual' | 'est' | 'notes') => {
     if (readOnly) return;
+    committedRef.current = false;
+    setIsFreshCreate(false);
     if (field === 'title') setDraft(task.title);
     else if (field === 'actual') setDraft(formatDurationOrEmpty(task.actualSeconds, timeFormat));
     else if (field === 'est') setDraft(formatDurationOrEmpty(task.estimatedSeconds, timeFormat));
@@ -90,19 +138,42 @@ export const TaskRow: React.FC<TaskRowProps> = ({
   };
 
   const cancelEdit = () => {
+    clearDebounce();
+    committedRef.current = true;
+    const wasFresh = isFreshCreate;
+    setIsFreshCreate(false);
     setEditingField('none');
     setDraft('');
+    if (wasFresh && draft.trim() === '') {
+      void onDeleteEmptyTask(task.id);
+    }
   };
 
-  const commitEdit = async () => {
+  const commitEdit = async (fromEnter = false) => {
+    if (committedRef.current) return;
+    committedRef.current = true;
+    clearDebounce();
+
     const field = editingField;
     const raw = draft;
+    const wasFresh = isFreshCreate;
+    setIsFreshCreate(false);
     setEditingField('none');
 
     if (field === 'title') {
       const trimmed = raw.trim();
-      if (!trimmed || trimmed === task.title) return;
-      await onUpdateTask({ id: task.id, title: trimmed });
+      if (!trimmed) {
+        if (wasFresh) {
+          await onDeleteEmptyTask(task.id);
+        }
+        return;
+      }
+      if (trimmed !== task.title || wasFresh) {
+        await onUpdateTask({ id: task.id, title: trimmed });
+      }
+      if (fromEnter) {
+        onTitleEnter?.();
+      }
       return;
     }
 
@@ -134,13 +205,24 @@ export const TaskRow: React.FC<TaskRowProps> = ({
     }
   };
 
+  const handleTitleChange = (value: string) => {
+    setDraft(value);
+    clearDebounce();
+    const trimmed = value.trim();
+    if (trimmed) {
+      saveTimerRef.current = window.setTimeout(() => {
+        onLiveTitleSave(task.id, trimmed);
+      }, 220);
+    }
+  };
+
   const handleInputKey = (e: React.KeyboardEvent, isTextarea = false) => {
     if (e.key === 'Escape') {
       e.preventDefault();
       cancelEdit();
     } else if (e.key === 'Enter' && (!isTextarea || e.ctrlKey || e.metaKey)) {
       e.preventDefault();
-      void commitEdit();
+      void commitEdit(editingField === 'title');
     }
   };
 
@@ -195,11 +277,12 @@ export const TaskRow: React.FC<TaskRowProps> = ({
         <div className="task-title-wrap">
           {editingField === 'title' ? (
             <input
+              ref={titleInputRef}
               type="text"
               className="inline-input inline-input-title"
               value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              onBlur={() => void commitEdit()}
+              onChange={(e) => handleTitleChange(e.target.value)}
+              onBlur={() => void commitEdit(false)}
               onKeyDown={(e) => handleInputKey(e)}
               autoFocus
             />
@@ -225,7 +308,7 @@ export const TaskRow: React.FC<TaskRowProps> = ({
               value={draft}
               placeholder={timeFormat === 'decimal' ? '0.00' : '0:00'}
               onChange={(e) => setDraft(e.target.value)}
-              onBlur={() => void commitEdit()}
+              onBlur={() => void commitEdit(false)}
               onKeyDown={(e) => handleInputKey(e)}
               autoFocus
             />
@@ -253,7 +336,7 @@ export const TaskRow: React.FC<TaskRowProps> = ({
               value={draft}
               placeholder={timeFormat === 'decimal' ? '0.00' : '0:00'}
               onChange={(e) => setDraft(e.target.value)}
-              onBlur={() => void commitEdit()}
+              onBlur={() => void commitEdit(false)}
               onKeyDown={(e) => handleInputKey(e)}
               autoFocus
             />
@@ -339,7 +422,7 @@ export const TaskRow: React.FC<TaskRowProps> = ({
               className="task-notes-input"
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
-              onBlur={() => void commitEdit()}
+              onBlur={() => void commitEdit(false)}
               onKeyDown={(e) => handleInputKey(e, true)}
               placeholder="Notes... (Ctrl+Enter to save, Esc to cancel)"
               autoFocus

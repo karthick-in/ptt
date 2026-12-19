@@ -12,12 +12,16 @@ interface DayColumnProps {
   notesEnabled: boolean;
   activeDrag: ActiveDragState | null;
   dropTarget: { date: string; sectionId: string; index: number } | null;
+  autoFocusTaskId: string | null;
+  onAutoFocusHandled: (taskId: string) => void;
   columnRef?: (el: HTMLDivElement | null) => void;
   onDragStart: (e: React.DragEvent, task: TaskEntry, mode: DragMode) => void;
   onDragEnd: () => void;
   onUpdateDropTarget: (date: string, sectionId: string, index: number) => void;
   onDropInSection: (date: string, sectionId: string, index: number) => void;
-  onCreateTask: (draft: NewTaskDraft) => Promise<void>;
+  onInstantCreateTask: (draft: NewTaskDraft) => void;
+  onLiveTitleSave: (taskId: string, title: string) => void;
+  onDeleteEmptyTask: (taskId: string) => Promise<void>;
   onUpdateTask: (patch: {
     id: string;
     title?: string;
@@ -43,12 +47,16 @@ export const DayColumn: React.FC<DayColumnProps> = ({
   notesEnabled,
   activeDrag,
   dropTarget,
+  autoFocusTaskId,
+  onAutoFocusHandled,
   columnRef,
   onDragStart,
   onDragEnd,
   onUpdateDropTarget,
   onDropInSection,
-  onCreateTask,
+  onInstantCreateTask,
+  onLiveTitleSave,
+  onDeleteEmptyTask,
   onUpdateTask,
   onCreateProject,
   onStartTimer,
@@ -81,22 +89,27 @@ export const DayColumn: React.FC<DayColumnProps> = ({
             No active sections. Create one in Settings.
           </div>
         ) : (
-          day.sections.map((boardSection) => (
+          day.sections.map((boardSection, idx) => (
             <SectionBlock
               key={boardSection.section.id}
               date={day.date}
               isToday={isToday}
+              sectionIndex={idx}
               boardSection={boardSection}
               projects={projects}
               timeFormat={timeFormat}
               notesEnabled={notesEnabled}
+              autoFocusTaskId={autoFocusTaskId}
+              onAutoFocusHandled={onAutoFocusHandled}
               activeDrag={activeDrag}
               dropTarget={dropTarget}
               onDragStart={onDragStart}
               onDragEnd={onDragEnd}
               onUpdateDropTarget={onUpdateDropTarget}
               onDropInSection={onDropInSection}
-              onCreateTask={onCreateTask}
+              onInstantCreateTask={onInstantCreateTask}
+              onLiveTitleSave={onLiveTitleSave}
+              onDeleteEmptyTask={onDeleteEmptyTask}
               onUpdateTask={onUpdateTask}
               onCreateProject={onCreateProject}
               onStartTimer={onStartTimer}

@@ -466,7 +466,7 @@ button {
   max-width: 680px;
   display: flex;
   flex-direction: column;
-  background: var(--bg-surface);
+  background: var(--bg-subtle);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm);
@@ -526,33 +526,89 @@ button {
   flex: 1;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 8px 10px 16px;
+  padding: 10px 10px 18px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
 }
 
 /* ---- Section Block ---- */
 .section-block {
-  border: 1px solid transparent;
+  --sec-accent: #3b66d4;
+  --sec-header-bg: #eef2fb;
+  --sec-border: #cfd8ec;
+
+  background: var(--bg-surface);
+  border: 1px solid var(--sec-border);
+  border-left: 3px solid var(--sec-accent);
   border-radius: var(--radius-md);
-  transition: border-color 0.12s, background 0.12s;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  overflow: visible;
+  transition: border-color 0.12s, background 0.12s, box-shadow 0.12s;
+}
+
+.section-block.tone-0 {
+  --sec-accent: #3b66d4;
+  --sec-header-bg: #eef2fb;
+  --sec-border: #cfd8ec;
+}
+
+.section-block.tone-1 {
+  --sec-accent: #16a34a;
+  --sec-header-bg: #ecf7ef;
+  --sec-border: #c5e3cd;
+}
+
+.section-block.tone-2 {
+  --sec-accent: #d97706;
+  --sec-header-bg: #fcf4e6;
+  --sec-border: #ebd7b3;
+}
+
+.section-block.tone-3 {
+  --sec-accent: #7c3aed;
+  --sec-header-bg: #f3eefc;
+  --sec-border: #d9cdf0;
+}
+
+[data-theme='dark'] .section-block.tone-0 {
+  --sec-accent: #6b91f5;
+  --sec-header-bg: #1f2738;
+  --sec-border: #2e3b56;
+}
+
+[data-theme='dark'] .section-block.tone-1 {
+  --sec-accent: #4ade80;
+  --sec-header-bg: #192920;
+  --sec-border: #274434;
+}
+
+[data-theme='dark'] .section-block.tone-2 {
+  --sec-accent: #fbbf24;
+  --sec-header-bg: #2c2416;
+  --sec-border: #4a3b1f;
+}
+
+[data-theme='dark'] .section-block.tone-3 {
+  --sec-accent: #a78bfa;
+  --sec-header-bg: #251f36;
+  --sec-border: #3d315c;
 }
 
 .section-block.is-drop-move {
   border-color: var(--accent);
-  background: var(--accent-soft);
+  box-shadow: 0 0 0 2px var(--accent-soft);
 }
 
 .section-block.is-drop-copy {
   border-color: var(--copy-accent);
-  background: var(--copy-soft);
+  box-shadow: 0 0 0 2px var(--copy-soft);
 }
 
 .section-block.is-readonly {
   background: var(--bg-muted-section);
   border: 1px solid var(--border);
-  padding: 4px 6px 6px;
+  border-left: 3px solid var(--border-strong);
   opacity: 0.78;
 }
 
@@ -561,27 +617,48 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 4px 4px 5px;
+  padding: 6px 10px;
   border-bottom: 1px solid var(--border);
-  margin-bottom: 2px;
+  background: var(--sec-header-bg);
+  border-radius: 0 calc(var(--radius-md) - 1px) 0 0;
+}
+
+.section-block.is-readonly .section-header {
+  background: var(--bg-hover);
 }
 
 .section-header-left {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   min-width: 0;
 }
 
+.section-accent-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--sec-accent);
+  flex-shrink: 0;
+}
+
+.section-block.is-readonly .section-accent-dot {
+  background: var(--text-muted);
+}
+
 .section-name {
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--text-secondary);
+  color: var(--text-primary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.section-block.is-readonly .section-name {
+  color: var(--text-secondary);
 }
 
 .section-mode-pill {
@@ -617,14 +694,20 @@ button {
 
 .section-total {
   font-size: 11.5px;
-  font-weight: 600;
-  color: var(--text-secondary);
+  font-weight: 700;
+  color: var(--text-primary);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0 7px;
+  line-height: 18px;
   white-space: nowrap;
 }
 
 .section-tasks {
   display: flex;
   flex-direction: column;
+  padding: 2px 6px 6px;
 }
 
 .drop-indicator-line {
@@ -1051,7 +1134,7 @@ button {
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 6px 3px 2px;
+  padding: 6px 2px 2px;
   margin-top: 2px;
   border-top: 1px dashed var(--border);
 }

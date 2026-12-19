@@ -1,7 +1,6 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import type { DayBoardSection, Project, TaskEntry, TimeFormat } from '../../shared/types';
 import { formatDuration, parseDurationInput } from '../../shared/time';
-import { PlusIcon } from './Icons';
 import { ProjectDropdown } from './ProjectDropdown';
 import { TaskRow, type ActiveDragState, type DragMode } from './TaskRow';
 
@@ -17,17 +16,22 @@ export interface NewTaskDraft {
 interface SectionBlockProps {
   date: string;
   isToday: boolean;
+  sectionIndex: number;
   boardSection: DayBoardSection;
   projects: Project[];
   timeFormat: TimeFormat;
   notesEnabled: boolean;
+  autoFocusTaskId: string | null;
+  onAutoFocusHandled: (taskId: string) => void;
   activeDrag: ActiveDragState | null;
   dropTarget: { date: string; sectionId: string; index: number } | null;
   onDragStart: (e: React.DragEvent, task: TaskEntry, mode: DragMode) => void;
   onDragEnd: () => void;
   onUpdateDropTarget: (date: string, sectionId: string, index: number) => void;
   onDropInSection: (date: string, sectionId: string, index: number) => void;
-  onCreateTask: (draft: NewTaskDraft) => Promise<void>;
+  onInstantCreateTask: (draft: NewTaskDraft) => void;
+  onLiveTitleSave: (taskId: string, title: string) => void;
+  onDeleteEmptyTask: (taskId: string) => Promise<void>;
   onUpdateTask: (patch: {
     id: string;
     title?: string;
@@ -48,17 +52,22 @@ interface SectionBlockProps {
 export const SectionBlock: React.FC<SectionBlockProps> = ({
   date,
   isToday,
+  sectionIndex,
   boardSection,
   projects,
   timeFormat,
   notesEnabled,
+  autoFocusTaskId,
+  onAutoFocusHandled,
   activeDrag,
   dropTarget,
   onDragStart,
   onDragEnd,
   onUpdateDropTarget,
   onDropInSection,
-  onCreateTask,
+  onInstantCreateTask,
+  onLiveTitleSave,
+  onDeleteEmptyTask,
   onUpdateTask,
   onCreateProject,
   onStartTimer,
@@ -69,10 +78,10 @@ export const SectionBlock: React.FC<SectionBlockProps> = ({
   onInvalidInput
 }) => {
   const { section, readOnly, tasks, totalSeconds } = boardSection;
-  const [newTitle, setNewTitle] = useState('');
   const [newProjectId, setNewProjectId] = useState<string | null>(null);
   const [newActual, setNewActual] = useState('');
   const [newEst, setNewEst] = useState('');
+  const addInputRef = useRef<HTMLInputElement>(null);
 
   const selectedProject = newProjectId ? projects.find((p) => p.id === newProjectId) ?? null : null;
 
@@ -83,46 +92,35 @@ export const SectionBlock: React.FC<SectionBlockProps> = ({
     dropTarget.date === date &&
     dropTarget.sectionId === section.id;
 
-  const submitNewTask = async () => {
-    const trimmed = newTitle.trim();
-    if (!trimmed) return;
+  const handlePlaceholderType = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const val = e.target.value;
+    if (val.trim().length === 0) return;
 
-    const actualSec = parseDurationInput(newActual);
+    const actualSec = newActual.trim() ? parseDurationInput(newActual) : 0;
+    const estSec = newEst.trim() ? parseDurationInput(newEst) : 0;
+
     if (actualSec === null) {
       onInvalidInput(`Could not parse "${newActual}". Try 2:30, 2.5, 90m, or 1h 30m.`);
       return;
     }
-    const estSec = parseDurationInput(newEst);
     if (estSec === null) {
       onInvalidInput(`Could not parse "${newEst}". Try 2:30, 2.5, 90m, or 1h 30m.`);
       return;
     }
 
-    setNewTitle('');
+    const projectId = newProjectId;
+    setNewProjectId(null);
     setNewActual('');
     setNewEst('');
-    setNewProjectId(null);
 
-    await onCreateTask({
+    onInstantCreateTask({
       date,
       sectionId: section.id,
-      title: trimmed,
-      projectId: newProjectId,
+      title: val,
+      projectId,
       actualSeconds: actualSec,
       estimatedSeconds: estSec
     });
-  };
-
-  const handleAddKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      void submitNewTask();
-    } else if (e.key === 'Escape') {
-      setNewTitle('');
-      setNewActual('');
-      setNewEst('');
-      e.currentTarget.blur();
-    }
   };
 
   const handleSectionDragOver = (e: React.DragEvent) => {
@@ -153,9 +151,11 @@ export const SectionBlock: React.FC<SectionBlockProps> = ({
     onDropInSection(date, section.id, idx);
   };
 
+  const accentTone = readOnly ? 'muted' : `tone-${sectionIndex % 4}`;
+
   const blockClass = [
     'section-block',
-    readOnly ? 'is-readonly' : '',
+    readOnly ? 'is-readonly' : accentTone,
     isTargetHere && activeDrag?.mode === 'move' ? 'is-drop-move' : '',
     isTargetHere && activeDrag?.mode === 'copy' ? 'is-drop-copy' : ''
   ]
@@ -166,6 +166,7 @@ export const SectionBlock: React.FC<SectionBlockProps> = ({
     <section className={blockClass} onDragOver={handleSectionDragOver} onDrop={handleDrop}>
       <div className="section-header">
         <div className="section-header-left">
+          <span className="section-accent-dot" aria-hidden="true" />
           <span className="section-name">{section.name}</span>
           {readOnly ? (
             <span className="section-mode-pill" title="Deleted or inactive section — history is read-only">
@@ -196,9 +197,16 @@ export const SectionBlock: React.FC<SectionBlockProps> = ({
               timeFormat={timeFormat}
               notesEnabled={notesEnabled}
               isDragging={activeDrag?.taskId === task.id}
+              autoFocusTitle={autoFocusTaskId === task.id}
+              onAutoFocusHandled={onAutoFocusHandled}
+              onTitleEnter={() => {
+                requestAnimationFrame(() => addInputRef.current?.focus());
+              }}
               onDragStart={onDragStart}
               onDragEnd={onDragEnd}
               onDragOverRow={(e) => handleRowDragOver(e, idx)}
+              onLiveTitleSave={onLiveTitleSave}
+              onDeleteEmptyTask={onDeleteEmptyTask}
               onUpdateTask={onUpdateTask}
               onCreateProject={onCreateProject}
               onStartTimer={onStartTimer}
@@ -227,12 +235,12 @@ export const SectionBlock: React.FC<SectionBlockProps> = ({
               onCreateProject={onCreateProject}
             />
             <input
+              ref={addInputRef}
               type="text"
               className="add-task-input"
               placeholder="Add a task..."
-              value={newTitle}
-              onChange={(e) => setNewTitle(e.target.value)}
-              onKeyDown={handleAddKeyDown}
+              value=""
+              onChange={handlePlaceholderType}
             />
             <input
               type="text"
@@ -241,7 +249,6 @@ export const SectionBlock: React.FC<SectionBlockProps> = ({
               title="Optional starting hours (e.g. 1:30 or 1.5)"
               value={newActual}
               onChange={(e) => setNewActual(e.target.value)}
-              onKeyDown={handleAddKeyDown}
             />
             <input
               type="text"
@@ -250,17 +257,7 @@ export const SectionBlock: React.FC<SectionBlockProps> = ({
               title="Optional estimated hours (e.g. 2:00 or 2)"
               value={newEst}
               onChange={(e) => setNewEst(e.target.value)}
-              onKeyDown={handleAddKeyDown}
             />
-            <button
-              type="button"
-              className="add-task-btn"
-              title="Add task (Enter)"
-              disabled={!newTitle.trim()}
-              onClick={() => void submitNewTask()}
-            >
-              <PlusIcon size={12} />
-            </button>
           </div>
         )}
       </div>

@@ -108,6 +108,7 @@ export interface WorkspaceRefreshPayload {
 }
 
 export interface CreateTaskInput {
+  id?: string;
   profileId: string;
   sectionId: string;
   date: string;

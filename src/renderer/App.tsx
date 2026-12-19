@@ -49,6 +49,7 @@ export const App: React.FC = () => {
   const [activeTimerPill, setActiveTimerPill] = useState<ActiveTimerPill | null>(null);
   const [backupsDir, setBackupsDir] = useState('');
   const [loadingOlder, setLoadingOlder] = useState(false);
+  const [autoFocusTaskId, setAutoFocusTaskId] = useState<string | null>(null);
 
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
@@ -59,6 +60,7 @@ export const App: React.FC = () => {
   const [toasts, setToasts] = useState<Toast[]>([]);
 
   const toastSeq = useRef(1);
+  const pendingCreatesRef = useRef<Map<string, Promise<unknown>>>(new Map());
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const dayRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const daysRef = useRef<DayBoard[]>([]);
@@ -389,25 +391,134 @@ export const App: React.FC = () => {
 
   // ---- Tasks ----
 
-  const handleCreateTask = useCallback(
-    async (draft: NewTaskDraft) => {
-      if (!activeProfileId) return;
+  const waitPendingCreate = useCallback(async (taskId: string) => {
+    const pending = pendingCreatesRef.current.get(taskId);
+    if (pending) {
       try {
-        await window.ptt.createTask({
+        await pending;
+      } catch {
+        // Error already surfaced via toast
+      }
+    }
+  }, []);
+
+  const handleInstantCreateTask = useCallback(
+    (draft: NewTaskDraft) => {
+      if (!activeProfileId) return;
+      const id = crypto.randomUUID();
+      const now = Date.now();
+      const proj = draft.projectId
+        ? projects.find((p) => p.id === draft.projectId) ?? null
+        : null;
+
+      const optimistic: TaskEntry = {
+        id,
+        profileId: activeProfileId,
+        sectionId: draft.sectionId,
+        date: draft.date,
+        title: draft.title,
+        projectId: draft.projectId,
+        projectName: proj?.name ?? null,
+        projectIsActive: proj?.isActive ?? null,
+        estimatedSeconds: draft.estimatedSeconds,
+        actualSeconds: draft.actualSeconds,
+        notes: '',
+        sortOrder: 999999,
+        createdAt: now,
+        updatedAt: now,
+        timer: null
+      };
+
+      setAutoFocusTaskId(id);
+      setDays((prev) =>
+        prev.map((d) => {
+          if (d.date !== draft.date) return d;
+          return {
+            ...d,
+            sections: d.sections.map((bs) => {
+              if (bs.section.id !== draft.sectionId) return bs;
+              const nextTasks = [...bs.tasks, optimistic];
+              return {
+                ...bs,
+                tasks: nextTasks,
+                totalSeconds: nextTasks.reduce((s, t) => s + t.actualSeconds, 0)
+              };
+            })
+          };
+        })
+      );
+
+      const createPromise = window.ptt
+        .createTask({
+          id,
           profileId: activeProfileId,
           sectionId: draft.sectionId,
           date: draft.date,
-          title: draft.title,
+          title: draft.title.trim() || draft.title,
           projectId: draft.projectId,
           actualSeconds: draft.actualSeconds,
           estimatedSeconds: draft.estimatedSeconds
+        })
+        .catch((err) => {
+          pushToast(err instanceof Error ? err.message : 'Failed to add task.', true);
+          void reloadCurrentDays(activeProfileId);
+        })
+        .finally(() => {
+          pendingCreatesRef.current.delete(id);
         });
+
+      pendingCreatesRef.current.set(id, createPromise);
+    },
+    [activeProfileId, projects, pushToast, reloadCurrentDays]
+  );
+
+  const handleLiveTitleSave = useCallback(
+    (taskId: string, title: string) => {
+      setDays((prev) =>
+        prev.map((d) => ({
+          ...d,
+          sections: d.sections.map((bs) => ({
+            ...bs,
+            tasks: bs.tasks.map((t) => (t.id === taskId ? { ...t, title } : t))
+          }))
+        }))
+      );
+      if (activeTimerPill?.taskEntryId === taskId) {
+        setActiveTimerPill((prev) => (prev ? { ...prev, title } : null));
+      }
+      void waitPendingCreate(taskId).then(() =>
+        window.ptt.updateTask({ id: taskId, title }).catch((err) => {
+          pushToast(err instanceof Error ? err.message : 'Failed to save task title.', true);
+        })
+      );
+    },
+    [activeTimerPill, waitPendingCreate, pushToast]
+  );
+
+  const handleDeleteEmptyTask = useCallback(
+    async (taskId: string) => {
+      setDays((prev) =>
+        prev.map((d) => ({
+          ...d,
+          sections: d.sections.map((bs) => {
+            if (!bs.tasks.some((t) => t.id === taskId)) return bs;
+            const nextTasks = bs.tasks.filter((t) => t.id !== taskId);
+            return {
+              ...bs,
+              tasks: nextTasks,
+              totalSeconds: nextTasks.reduce((s, t) => s + t.actualSeconds, 0)
+            };
+          })
+        }))
+      );
+      await waitPendingCreate(taskId);
+      try {
+        await window.ptt.deleteTask(taskId);
+      } catch {
         await reloadCurrentDays(activeProfileId);
-      } catch (err) {
-        pushToast(err instanceof Error ? err.message : 'Failed to add task.', true);
       }
     },
-    [activeProfileId, reloadCurrentDays, pushToast]
+    [activeProfileId, waitPendingCreate, reloadCurrentDays]
   );
 
   const handleUpdateTask = useCallback(
@@ -420,6 +531,7 @@ export const App: React.FC = () => {
       notes?: string;
     }) => {
       try {
+        await waitPendingCreate(patch.id);
         await window.ptt.updateTask(patch);
         await reloadCurrentDays(activeProfileId);
         // Update pill title if the active timer task was renamed
@@ -430,7 +542,7 @@ export const App: React.FC = () => {
         pushToast(err instanceof Error ? err.message : 'Failed to update task.', true);
       }
     },
-    [activeProfileId, activeTimerPill, reloadCurrentDays, pushToast]
+    [activeProfileId, activeTimerPill, waitPendingCreate, reloadCurrentDays, pushToast]
   );
 
   const handleDeleteTaskConfirmed = useCallback(
@@ -461,6 +573,7 @@ export const App: React.FC = () => {
       targetIndex: number
     ) => {
       try {
+        await waitPendingCreate(taskId);
         if (mode === 'move') {
           const res = await window.ptt.moveTask({
             taskId,
@@ -493,7 +606,7 @@ export const App: React.FC = () => {
         pushToast(err instanceof Error ? err.message : `Failed to ${mode} task.`, true);
       }
     },
-    [activeProfileId, activeTimerPill, reloadCurrentDays, pushToast]
+    [activeProfileId, activeTimerPill, waitPendingCreate, reloadCurrentDays, pushToast]
   );
 
   // ---- Timers ----
@@ -642,13 +755,19 @@ export const App: React.FC = () => {
           timeFormat={settings.timeFormat}
           notesEnabled={settings.notesEnabled}
           loadingOlder={loadingOlder}
+          autoFocusTaskId={autoFocusTaskId}
+          onAutoFocusHandled={(id) => {
+            setAutoFocusTaskId((curr) => (curr === id ? null : curr));
+          }}
           scrollContainerRef={scrollContainerRef}
           dayRefs={dayRefs}
           onLoadOlderDays={() => void handleLoadOlderDays()}
           onMoveOrCopyDrop={(taskId, mode, targetDate, targetSectionId, targetIndex) =>
             void handleMoveOrCopy(taskId, mode, targetDate, targetSectionId, targetIndex)
           }
-          onCreateTask={handleCreateTask}
+          onInstantCreateTask={handleInstantCreateTask}
+          onLiveTitleSave={handleLiveTitleSave}
+          onDeleteEmptyTask={handleDeleteEmptyTask}
           onUpdateTask={handleUpdateTask}
           onCreateProject={handleCreateProject}
           onStartTimer={(id) => void handleStartTimer(id)}

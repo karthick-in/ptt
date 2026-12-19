@@ -858,7 +858,7 @@ export class PttService {
     if (!title) throw new Error('Task title cannot be empty.');
     this.assertEditableSection(input.sectionId);
 
-    const id = uuid();
+    const id = input.id && input.id.trim() ? input.id.trim() : uuid();
     const now = Date.now();
     const maxSortRow = this.db
       .prepare(
