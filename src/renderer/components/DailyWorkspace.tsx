@@ -20,7 +20,7 @@ interface DailyWorkspaceProps {
   scrollContainerRef: React.RefObject<HTMLDivElement | null>;
   dayRefs: React.MutableRefObject<Map<string, HTMLDivElement>>;
   onLoadOlderDays: () => void;
-  onLoadTomorrow: () => void;
+  onToggleTomorrow: () => void;
   onMoveOrCopyDrop: (
     taskId: string,
     mode: DragMode,
@@ -64,7 +64,7 @@ export const DailyWorkspace: React.FC<DailyWorkspaceProps> = ({
   scrollContainerRef,
   dayRefs,
   onLoadOlderDays,
-  onLoadTomorrow,
+  onToggleTomorrow,
   onMoveOrCopyDrop,
   onInstantCreateTask,
   onLiveTitleSave,
@@ -141,7 +141,7 @@ export const DailyWorkspace: React.FC<DailyWorkspaceProps> = ({
   );
 
   return (
-    <main className="workspace-scroll" ref={scrollContainerRef}>
+    <main className="workspace-shell">
       <button
         type="button"
         className="load-older-rail"
@@ -153,54 +153,56 @@ export const DailyWorkspace: React.FC<DailyWorkspaceProps> = ({
         <span className="load-older-label">{loadingOlder ? 'Loading…' : 'Earlier days'}</span>
       </button>
 
-      {days.map((day) => (
-        <DayColumn
-          key={day.date}
-          day={day}
-          today={today}
-          projects={projects}
-          timeFormat={timeFormat}
-          notesEnabled={notesEnabled}
-          timerEnabled={timerEnabled}
-          autoFocusTaskId={autoFocusTaskId}
-          onAutoFocusHandled={onAutoFocusHandled}
-          activeDrag={activeDrag}
-          dropTarget={dropTarget}
-          columnRef={(el) => {
-            if (el) dayRefs.current.set(day.date, el);
-            else dayRefs.current.delete(day.date);
-          }}
-          onDragStart={handleDragStart}
-          onDragEnd={handleDragEnd}
-          onUpdateDropTarget={handleUpdateDropTarget}
-          onDropInSection={handleDropInSection}
-          onInstantCreateTask={onInstantCreateTask}
-          onLiveTitleSave={onLiveTitleSave}
-          onDeleteEmptyTask={onDeleteEmptyTask}
-          onUpdateTask={onUpdateTask}
-          onCreateProject={onCreateProject}
-          onStartTimer={onStartTimer}
-          onPauseTimer={onPauseTimer}
-          onStopTimer={onStopTimer}
-          onAppendTimer={onAppendTimer}
-          onContextMenu={onContextMenu}
-          onSortSection={onSortSection}
-          onInvalidInput={onInvalidInput}
-        />
-      ))}
+      <div className="workspace-scroll" ref={scrollContainerRef}>
+        {days.map((day) => (
+          <DayColumn
+            key={day.date}
+            day={day}
+            today={today}
+            projects={projects}
+            timeFormat={timeFormat}
+            notesEnabled={notesEnabled}
+            timerEnabled={timerEnabled}
+            autoFocusTaskId={autoFocusTaskId}
+            onAutoFocusHandled={onAutoFocusHandled}
+            activeDrag={activeDrag}
+            dropTarget={dropTarget}
+            columnRef={(el) => {
+              if (el) dayRefs.current.set(day.date, el);
+              else dayRefs.current.delete(day.date);
+            }}
+            onDragStart={handleDragStart}
+            onDragEnd={handleDragEnd}
+            onUpdateDropTarget={handleUpdateDropTarget}
+            onDropInSection={handleDropInSection}
+            onInstantCreateTask={onInstantCreateTask}
+            onLiveTitleSave={onLiveTitleSave}
+            onDeleteEmptyTask={onDeleteEmptyTask}
+            onUpdateTask={onUpdateTask}
+            onCreateProject={onCreateProject}
+            onStartTimer={onStartTimer}
+            onPauseTimer={onPauseTimer}
+            onStopTimer={onStopTimer}
+            onAppendTimer={onAppendTimer}
+            onContextMenu={onContextMenu}
+            onSortSection={onSortSection}
+            onInvalidInput={onInvalidInput}
+          />
+        ))}
+      </div>
 
-      {!hasTomorrow && (
-        <button
-          type="button"
-          className="load-older-rail is-future"
-          onClick={onLoadTomorrow}
-          disabled={loadingTomorrow}
-          title="Show Tomorrow"
-        >
-          <ChevronRightIcon />
-          <span className="load-older-label">{loadingTomorrow ? 'Loading…' : 'Tomorrow'}</span>
-        </button>
-      )}
+      <button
+        type="button"
+        className={`load-older-rail is-future ${hasTomorrow ? 'is-active' : ''}`}
+        onClick={onToggleTomorrow}
+        disabled={loadingTomorrow}
+        title={hasTomorrow ? 'Hide Tomorrow' : 'Show Tomorrow'}
+      >
+        {hasTomorrow ? <ChevronLeftIcon /> : <ChevronRightIcon />}
+        <span className="load-older-label">
+          {loadingTomorrow ? 'Loading…' : hasTomorrow ? 'Hide Tomorrow' : 'Tomorrow'}
+        </span>
+      </button>
     </main>
   );
 };

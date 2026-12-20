@@ -227,13 +227,17 @@ export const App: React.FC = () => {
     }
   }, [activeProfileId, days, loadingOlder, pushToast]);
 
-  const handleLoadTomorrow = useCallback(async () => {
+  const handleToggleTomorrow = useCallback(async () => {
     if (!activeProfileId || !today || loadingTomorrow) return;
     const tomorrow = addDays(today, 1);
-    if (days.some((d) => d.date === tomorrow)) {
-      jumpToDate(tomorrow);
+    const showingTomorrow = days.some((d) => d.date === tomorrow);
+
+    if (showingTomorrow) {
+      setDays((prev) => prev.filter((d) => d.date !== tomorrow));
+      requestAnimationFrame(() => jumpToDate(today));
       return;
     }
+
     setLoadingTomorrow(true);
     try {
       const boards = await window.ptt.loadDays(activeProfileId, [tomorrow]);
@@ -823,7 +827,7 @@ export const App: React.FC = () => {
           scrollContainerRef={scrollContainerRef}
           dayRefs={dayRefs}
           onLoadOlderDays={() => void handleLoadOlderDays()}
-          onLoadTomorrow={() => void handleLoadTomorrow()}
+          onToggleTomorrow={() => void handleToggleTomorrow()}
           onMoveOrCopyDrop={(taskId, mode, targetDate, targetSectionId, targetIndex) =>
             void handleMoveOrCopy(taskId, mode, targetDate, targetSectionId, targetIndex)
           }
