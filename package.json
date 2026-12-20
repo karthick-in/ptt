@@ -1,6 +1,6 @@
 {
   "name": "ptt",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "PTT — Personal Task Tracker. Compact local-first daily notepad with configurable sections, stopwatch timer, and CSV export.",
   "main": "dist/main/main/main.js",
   "author": "PTT",
