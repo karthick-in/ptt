@@ -10,6 +10,7 @@ interface DayColumnProps {
   projects: Project[];
   timeFormat: TimeFormat;
   notesEnabled: boolean;
+  timerEnabled: boolean;
   activeDrag: ActiveDragState | null;
   dropTarget: { date: string; sectionId: string; index: number } | null;
   autoFocusTaskId: string | null;
@@ -46,6 +47,7 @@ export const DayColumn: React.FC<DayColumnProps> = ({
   projects,
   timeFormat,
   notesEnabled,
+  timerEnabled,
   activeDrag,
   dropTarget,
   autoFocusTaskId,
@@ -91,16 +93,16 @@ export const DayColumn: React.FC<DayColumnProps> = ({
             No active sections. Create one in Settings.
           </div>
         ) : (
-          day.sections.map((boardSection, idx) => (
+          day.sections.map((boardSection) => (
             <SectionBlock
               key={boardSection.section.id}
               date={day.date}
               isToday={isToday}
-              sectionIndex={idx}
               boardSection={boardSection}
               projects={projects}
               timeFormat={timeFormat}
               notesEnabled={notesEnabled}
+              timerEnabled={timerEnabled}
               autoFocusTaskId={autoFocusTaskId}
               onAutoFocusHandled={onAutoFocusHandled}
               activeDrag={activeDrag}

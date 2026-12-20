@@ -28,11 +28,11 @@ export interface NewTaskDraft {
 interface SectionBlockProps {
   date: string;
   isToday: boolean;
-  sectionIndex: number;
   boardSection: DayBoardSection;
   projects: Project[];
   timeFormat: TimeFormat;
   notesEnabled: boolean;
+  timerEnabled: boolean;
   autoFocusTaskId: string | null;
   onAutoFocusHandled: (taskId: string) => void;
   activeDrag: ActiveDragState | null;
@@ -65,11 +65,11 @@ interface SectionBlockProps {
 export const SectionBlock: React.FC<SectionBlockProps> = ({
   date,
   isToday,
-  sectionIndex,
   boardSection,
   projects,
   timeFormat,
   notesEnabled,
+  timerEnabled,
   autoFocusTaskId,
   onAutoFocusHandled,
   activeDrag,
@@ -99,6 +99,8 @@ export const SectionBlock: React.FC<SectionBlockProps> = ({
   const addInputRef = useRef<HTMLInputElement>(null);
   const sortWrapRef = useRef<HTMLDivElement>(null);
 
+  const selectedProject = newProjectId ? projects.find((p) => p.id === newProjectId) ?? null : null;
+
   useEffect(() => {
     if (!sortOpen) return;
     const onDocDown = (e: MouseEvent) => {
@@ -117,8 +119,6 @@ export const SectionBlock: React.FC<SectionBlockProps> = ({
     };
   }, [sortOpen]);
 
-  const selectedProject = newProjectId ? projects.find((p) => p.id === newProjectId) ?? null : null;
-
   const isTargetHere =
     !readOnly &&
     activeDrag !== null &&
@@ -131,7 +131,7 @@ export const SectionBlock: React.FC<SectionBlockProps> = ({
     if (val.trim().length === 0) return;
 
     const actualSec = newActual.trim() ? parseDurationInput(newActual) : 0;
-    const estSec = newEst.trim() ? parseDurationInput(newEst) : 0;
+    const estSec = section.showEstimate && newEst.trim() ? parseDurationInput(newEst) : 0;
 
     if (actualSec === null) {
       onInvalidInput(`Could not parse "${newActual}". Try 2:30, 2.5, 90m, or 1h 30m.`);
@@ -185,19 +185,30 @@ export const SectionBlock: React.FC<SectionBlockProps> = ({
     onDropInSection(date, section.id, idx);
   };
 
-  const accentTone = readOnly ? 'muted' : `tone-${sectionIndex % 4}`;
+  const visibleSortOptions = section.showEstimate
+    ? SORT_OPTIONS
+    : SORT_OPTIONS.filter((opt) => !opt.value.startsWith('est-'));
 
   const blockClass = [
     'section-block',
-    readOnly ? 'is-readonly' : accentTone,
+    readOnly ? 'is-readonly' : 'is-colored',
     isTargetHere && activeDrag?.mode === 'move' ? 'is-drop-move' : '',
     isTargetHere && activeDrag?.mode === 'copy' ? 'is-drop-copy' : ''
   ]
     .filter(Boolean)
     .join(' ');
 
+  const sectionStyle = readOnly
+    ? undefined
+    : ({ '--sec-accent': section.color } as React.CSSProperties);
+
   return (
-    <section className={blockClass} onDragOver={handleSectionDragOver} onDrop={handleDrop}>
+    <section
+      className={blockClass}
+      style={sectionStyle}
+      onDragOver={handleSectionDragOver}
+      onDrop={handleDrop}
+    >
       <div className="section-header">
         <div className="section-header-left">
           <span className="section-accent-dot" aria-hidden="true" />
@@ -219,7 +230,11 @@ export const SectionBlock: React.FC<SectionBlockProps> = ({
                 type="button"
                 className={`sort-btn ${sortOpen ? 'is-open' : ''}`}
                 disabled={tasks.length < 2}
-                title={tasks.length < 2 ? 'Add at least 2 tasks to sort' : `Sort tasks in ${section.name}`}
+                title={
+                  tasks.length < 2
+                    ? 'Add at least 2 tasks to sort'
+                    : `Sort tasks in ${section.name}`
+                }
                 aria-label={`Sort tasks in ${section.name}`}
                 onClick={() => setSortOpen((o) => !o)}
               >
@@ -229,7 +244,7 @@ export const SectionBlock: React.FC<SectionBlockProps> = ({
               {sortOpen && (
                 <div className="sort-popover">
                   <div className="context-menu-label">Sort by</div>
-                  {SORT_OPTIONS.map((opt) => (
+                  {visibleSortOptions.map((opt) => (
                     <button
                       key={opt.value}
                       type="button"
@@ -262,6 +277,8 @@ export const SectionBlock: React.FC<SectionBlockProps> = ({
               task={task}
               isToday={isToday}
               readOnly={readOnly}
+              showEstimate={section.showEstimate}
+              timerEnabled={timerEnabled}
               projects={projects}
               timeFormat={timeFormat}
               notesEnabled={notesEnabled}
@@ -297,6 +314,7 @@ export const SectionBlock: React.FC<SectionBlockProps> = ({
             <ProjectDropdown
               projectId={newProjectId}
               projectName={selectedProject?.name ?? null}
+              projectColor={selectedProject?.color ?? null}
               projectIsActive={selectedProject?.isActive ?? null}
               projects={projects}
               readOnly={false}
@@ -311,21 +329,23 @@ export const SectionBlock: React.FC<SectionBlockProps> = ({
               value=""
               onChange={handlePlaceholderType}
             />
+            {section.showEstimate && (
+              <input
+                type="text"
+                className="add-time-input tabular"
+                placeholder="est"
+                title="Optional estimated hours (e.g. 2:00 or 2)"
+                value={newEst}
+                onChange={(e) => setNewEst(e.target.value)}
+              />
+            )}
             <input
               type="text"
               className="add-time-input tabular"
-              placeholder={timeFormat === 'decimal' ? 'hrs' : '0:00'}
+              placeholder={timeFormat === 'decimal' ? '0.00' : '0:00'}
               title="Optional starting hours (e.g. 1:30 or 1.5)"
               value={newActual}
               onChange={(e) => setNewActual(e.target.value)}
-            />
-            <input
-              type="text"
-              className="add-time-input tabular"
-              placeholder="est"
-              title="Optional estimated hours (e.g. 2:00 or 2)"
-              value={newEst}
-              onChange={(e) => setNewEst(e.target.value)}
             />
           </div>
         )}

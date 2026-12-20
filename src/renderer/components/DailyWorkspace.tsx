@@ -1,7 +1,7 @@
 import React, { useCallback, useRef, useState } from 'react';
 import type { DayBoard, Project, TaskEntry, TaskSortBy, TimeFormat } from '../../shared/types';
 import { DayColumn } from './DayColumn';
-import { ChevronLeftIcon } from './Icons';
+import { ChevronLeftIcon, ChevronRightIcon } from './Icons';
 import type { NewTaskDraft } from './SectionBlock';
 import type { ActiveDragState, DragMode } from './TaskRow';
 
@@ -11,12 +11,16 @@ interface DailyWorkspaceProps {
   projects: Project[];
   timeFormat: TimeFormat;
   notesEnabled: boolean;
+  timerEnabled: boolean;
+  hasTomorrow: boolean;
   loadingOlder: boolean;
+  loadingTomorrow: boolean;
   autoFocusTaskId: string | null;
   onAutoFocusHandled: (taskId: string) => void;
   scrollContainerRef: React.RefObject<HTMLDivElement | null>;
   dayRefs: React.MutableRefObject<Map<string, HTMLDivElement>>;
   onLoadOlderDays: () => void;
+  onLoadTomorrow: () => void;
   onMoveOrCopyDrop: (
     taskId: string,
     mode: DragMode,
@@ -51,12 +55,16 @@ export const DailyWorkspace: React.FC<DailyWorkspaceProps> = ({
   projects,
   timeFormat,
   notesEnabled,
+  timerEnabled,
+  hasTomorrow,
   loadingOlder,
+  loadingTomorrow,
   autoFocusTaskId,
   onAutoFocusHandled,
   scrollContainerRef,
   dayRefs,
   onLoadOlderDays,
+  onLoadTomorrow,
   onMoveOrCopyDrop,
   onInstantCreateTask,
   onLiveTitleSave,
@@ -153,6 +161,7 @@ export const DailyWorkspace: React.FC<DailyWorkspaceProps> = ({
           projects={projects}
           timeFormat={timeFormat}
           notesEnabled={notesEnabled}
+          timerEnabled={timerEnabled}
           autoFocusTaskId={autoFocusTaskId}
           onAutoFocusHandled={onAutoFocusHandled}
           activeDrag={activeDrag}
@@ -179,6 +188,19 @@ export const DailyWorkspace: React.FC<DailyWorkspaceProps> = ({
           onInvalidInput={onInvalidInput}
         />
       ))}
+
+      {!hasTomorrow && (
+        <button
+          type="button"
+          className="load-older-rail is-future"
+          onClick={onLoadTomorrow}
+          disabled={loadingTomorrow}
+          title="Show Tomorrow"
+        >
+          <ChevronRightIcon />
+          <span className="load-older-label">{loadingTomorrow ? 'Loading…' : 'Tomorrow'}</span>
+        </button>
+      )}
     </main>
   );
 };

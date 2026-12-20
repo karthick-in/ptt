@@ -1,5 +1,11 @@
 import React, { useEffect, useState } from 'react';
+import {
+  pickDefaultSectionColor,
+  PROJECT_COLOR_PRESETS,
+  SECTION_COLOR_PRESETS
+} from '../../shared/colors';
 import type { AppSettings, Profile, Project, Section, ThemeSetting, TimeFormat } from '../../shared/types';
+import { ColorPicker } from './ColorPicker';
 import { CloseIcon } from './Icons';
 
 type Tab = 'sections' | 'projects' | 'profiles' | 'general';
@@ -12,18 +18,31 @@ interface SettingsDrawerProps {
   settings: AppSettings;
   backupsDir: string;
   onClose: () => void;
-  onUpdateSettings: (partial: Partial<Pick<AppSettings, 'theme' | 'timeFormat' | 'notesEnabled'>>) => Promise<void>;
+  onUpdateSettings: (
+    partial: Partial<Pick<AppSettings, 'theme' | 'timeFormat' | 'notesEnabled' | 'timerEnabled'>>
+  ) => Promise<void>;
   onOpenBackupsFolder: () => Promise<void>;
   onCreateProfile: (name: string) => Promise<void>;
   onRenameProfile: (id: string, name: string) => Promise<void>;
   onSwitchProfile: (id: string) => Promise<void>;
   onRequestDeleteProfile: (profile: Profile) => void;
-  onCreateSection: (name: string, startFreshDaily: boolean) => Promise<void>;
-  onUpdateSection: (id: string, patch: Partial<Pick<Section, 'name' | 'isActive' | 'startFreshDaily'>>) => Promise<void>;
+  onCreateSection: (
+    name: string,
+    startFreshDaily: boolean,
+    color: string,
+    showEstimate: boolean
+  ) => Promise<void>;
+  onUpdateSection: (
+    id: string,
+    patch: Partial<Pick<Section, 'name' | 'isActive' | 'startFreshDaily' | 'showEstimate' | 'color'>>
+  ) => Promise<void>;
   onReorderSections: (orderedIds: string[]) => Promise<void>;
   onRequestDeleteSection: (section: Section) => void;
   onCreateProject: (name: string) => Promise<void>;
-  onUpdateProject: (id: string, patch: Partial<Pick<Project, 'name' | 'isActive'>>) => Promise<void>;
+  onUpdateProject: (
+    id: string,
+    patch: Partial<Pick<Project, 'name' | 'isActive' | 'color'>>
+  ) => Promise<void>;
 }
 
 export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
@@ -50,6 +69,10 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
   const [tab, setTab] = useState<Tab>(activeProfileId ? 'sections' : 'general');
   const [newSectionName, setNewSectionName] = useState('');
   const [newSectionFresh, setNewSectionFresh] = useState(true);
+  const [newSectionShowEst, setNewSectionShowEst] = useState(false);
+  const [newSectionColor, setNewSectionColor] = useState(
+    () => pickDefaultSectionColor('', sections.length)
+  );
   const [newProjectName, setNewProjectName] = useState('');
   const [newProfileName, setNewProfileName] = useState('');
 
@@ -87,8 +110,10 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
     e.preventDefault();
     const trimmed = newSectionName.trim();
     if (!trimmed) return;
-    await onCreateSection(trimmed, newSectionFresh);
+    await onCreateSection(trimmed, newSectionFresh, newSectionColor, newSectionShowEst);
     setNewSectionName('');
+    setNewSectionShowEst(false);
+    setNewSectionColor(pickDefaultSectionColor('', sections.length + 1));
   };
 
   const handleAddProject = async (e: React.FormEvent) => {
@@ -200,7 +225,13 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                           autoFocus
                         />
                       ) : (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+                          <ColorPicker
+                            value={sec.color}
+                            presets={SECTION_COLOR_PRESETS}
+                            title={`Color for ${sec.name}`}
+                            onChange={(color) => void onUpdateSection(sec.id, { color })}
+                          />
                           <strong style={{ fontSize: 13 }}>{sec.name}</strong>
                           {!sec.isActive && (
                             <span className="section-mode-pill">Inactive</span>
@@ -231,6 +262,19 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                             }
                           />
                           Start fresh daily
+                        </label>
+                        <label
+                          className="toggle-label"
+                          title="Show or hide estimated hours field for tasks in this section."
+                        >
+                          <input
+                            type="checkbox"
+                            checked={sec.showEstimate}
+                            onChange={(e) =>
+                              void onUpdateSection(sec.id, { showEstimate: e.target.checked })
+                            }
+                          />
+                          Show estimate
                         </label>
                       </div>
                     </div>
@@ -277,7 +321,13 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
               <div className="dropdown-sep" />
               <form onSubmit={(e) => void handleAddSection(e)} style={{ marginTop: 10 }}>
                 <label className="field-label">Add new section</label>
-                <div style={{ display: 'flex', gap: 8, marginBottom: 6 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+                  <ColorPicker
+                    value={newSectionColor}
+                    presets={SECTION_COLOR_PRESETS}
+                    title="Pick color for new section"
+                    onChange={setNewSectionColor}
+                  />
                   <input
                     type="text"
                     className="field-input"
@@ -289,14 +339,24 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                     Add
                   </button>
                 </div>
-                <label className="toggle-label" style={{ color: 'var(--text-secondary)' }}>
-                  <input
-                    type="checkbox"
-                    checked={newSectionFresh}
-                    onChange={(e) => setNewSectionFresh(e.target.checked)}
-                  />
-                  Start fresh daily (unchecked = deep-copy previous day)
-                </label>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <label className="toggle-label" style={{ color: 'var(--text-secondary)' }}>
+                    <input
+                      type="checkbox"
+                      checked={newSectionFresh}
+                      onChange={(e) => setNewSectionFresh(e.target.checked)}
+                    />
+                    Start fresh daily (unchecked = deep-copy previous day)
+                  </label>
+                  <label className="toggle-label" style={{ color: 'var(--text-secondary)' }}>
+                    <input
+                      type="checkbox"
+                      checked={newSectionShowEst}
+                      onChange={(e) => setNewSectionShowEst(e.target.checked)}
+                    />
+                    Show estimate hours field
+                  </label>
+                </div>
               </form>
             </>
           )}
@@ -304,8 +364,8 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
           {tab === 'projects' && activeProfileId && (
             <>
               <p className="hint-text" style={{ marginTop: 0, marginBottom: 10 }}>
-                Inactive projects are hidden from new task assignments while preserving existing
-                history.
+                Each project gets a random color automatically (shown on the left border of tasks).
+                Inactive projects are hidden from new task assignments while preserving history.
               </p>
 
               <div className="settings-list">
@@ -339,7 +399,13 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                             autoFocus
                           />
                         ) : (
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+                            <ColorPicker
+                              value={proj.color}
+                              presets={PROJECT_COLOR_PRESETS}
+                              title={`Color for ${proj.name}`}
+                              onChange={(color) => void onUpdateProject(proj.id, { color })}
+                            />
                             <strong style={{ fontSize: 13 }}>{proj.name}</strong>
                             {!proj.isActive && <span className="section-mode-pill">Inactive</span>}
                           </div>
@@ -531,18 +597,32 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
               </div>
 
               <div className="form-group">
-                <label className="field-label">Optional task fields</label>
-                <label className="toggle-label" style={{ fontSize: 12.5 }}>
-                  <input
-                    type="checkbox"
-                    checked={settings.notesEnabled}
-                    onChange={(e) => void onUpdateSettings({ notesEnabled: e.target.checked })}
-                  />
-                  Show optional Notes field on tasks
-                </label>
-                <p className="hint-text">
-                  When enabled, tasks display an inline note line and Notes are included in CSV exports.
-                </p>
+                <label className="field-label">Optional features</label>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <label className="toggle-label" style={{ fontSize: 12.5 }}>
+                    <input
+                      type="checkbox"
+                      checked={settings.timerEnabled}
+                      onChange={(e) => void onUpdateSettings({ timerEnabled: e.target.checked })}
+                    />
+                    Show stopwatch timer on Today&apos;s tasks
+                  </label>
+                  <p className="hint-text" style={{ marginTop: -3, marginLeft: 18 }}>
+                    Turning this off immediately stops any running or paused timer.
+                  </p>
+
+                  <label className="toggle-label" style={{ fontSize: 12.5 }}>
+                    <input
+                      type="checkbox"
+                      checked={settings.notesEnabled}
+                      onChange={(e) => void onUpdateSettings({ notesEnabled: e.target.checked })}
+                    />
+                    Show optional Notes field on tasks
+                  </label>
+                  <p className="hint-text" style={{ marginTop: -3, marginLeft: 18 }}>
+                    When enabled, tasks display an inline note line and Notes are included in CSV exports.
+                  </p>
+                </div>
               </div>
 
               <div className="dropdown-sep" />

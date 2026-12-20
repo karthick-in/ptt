@@ -40,6 +40,7 @@ export const App: React.FC = () => {
     theme: 'light',
     timeFormat: 'hhmm',
     notesEnabled: false,
+    timerEnabled: true,
     lastProfileId: null
   });
   const [profiles, setProfiles] = useState<Profile[]>([]);
@@ -50,6 +51,7 @@ export const App: React.FC = () => {
   const [activeTimerPill, setActiveTimerPill] = useState<ActiveTimerPill | null>(null);
   const [backupsDir, setBackupsDir] = useState('');
   const [loadingOlder, setLoadingOlder] = useState(false);
+  const [loadingTomorrow, setLoadingTomorrow] = useState(false);
   const [autoFocusTaskId, setAutoFocusTaskId] = useState<string | null>(null);
 
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -225,12 +227,34 @@ export const App: React.FC = () => {
     }
   }, [activeProfileId, days, loadingOlder, pushToast]);
 
+  const handleLoadTomorrow = useCallback(async () => {
+    if (!activeProfileId || !today || loadingTomorrow) return;
+    const tomorrow = addDays(today, 1);
+    if (days.some((d) => d.date === tomorrow)) {
+      jumpToDate(tomorrow);
+      return;
+    }
+    setLoadingTomorrow(true);
+    try {
+      const boards = await window.ptt.loadDays(activeProfileId, [tomorrow]);
+      setDays((prev) => {
+        if (prev.some((d) => d.date === tomorrow)) return prev;
+        return [...prev, ...boards];
+      });
+      requestAnimationFrame(() => jumpToDate(tomorrow));
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : 'Failed to load Tomorrow.', true);
+    } finally {
+      setLoadingTomorrow(false);
+    }
+  }, [activeProfileId, today, days, loadingTomorrow, jumpToDate, pushToast]);
+
   // ---- Profiles ----
 
   const handleSwitchProfile = useCallback(
     async (profileId: string) => {
       try {
-        const defaultDates = today ? [addDays(today, -1), today, addDays(today, 1)] : [];
+        const defaultDates = today ? [addDays(today, -1), today] : [];
         const res = await window.ptt.switchProfile(profileId, defaultDates);
         setToday(res.today);
         setActiveProfileId(profileId);
@@ -287,24 +311,36 @@ export const App: React.FC = () => {
   // ---- Settings ----
 
   const handleUpdateSettings = useCallback(
-    async (partial: Partial<Pick<AppSettings, 'theme' | 'timeFormat' | 'notesEnabled'>>) => {
+    async (
+      partial: Partial<Pick<AppSettings, 'theme' | 'timeFormat' | 'notesEnabled' | 'timerEnabled'>>
+    ) => {
       try {
         const next = await window.ptt.updateSettings(partial);
         setSettings(next);
+        if (partial.timerEnabled === false) {
+          setActiveTimerPill(null);
+          await reloadCurrentDays(activeProfileIdRef.current);
+        }
       } catch (err) {
         pushToast(err instanceof Error ? err.message : 'Failed to save settings.', true);
       }
     },
-    [pushToast]
+    [pushToast, reloadCurrentDays]
   );
 
   // ---- Sections ----
 
   const handleCreateSection = useCallback(
-    async (name: string, startFreshDaily: boolean) => {
+    async (name: string, startFreshDaily: boolean, color: string, showEstimate: boolean) => {
       if (!activeProfileId) return;
       try {
-        const created = await window.ptt.createSection(activeProfileId, name, startFreshDaily);
+        const created = await window.ptt.createSection(
+          activeProfileId,
+          name,
+          startFreshDaily,
+          color,
+          showEstimate
+        );
         setSections((prev) => [...prev, created]);
         await reloadCurrentDays(activeProfileId);
       } catch (err) {
@@ -315,7 +351,10 @@ export const App: React.FC = () => {
   );
 
   const handleUpdateSection = useCallback(
-    async (id: string, patch: Partial<Pick<Section, 'name' | 'isActive' | 'startFreshDaily'>>) => {
+    async (
+      id: string,
+      patch: Partial<Pick<Section, 'name' | 'isActive' | 'startFreshDaily' | 'showEstimate' | 'color'>>
+    ) => {
       try {
         const updated = await window.ptt.updateSection(id, patch);
         setSections((prev) => prev.map((s) => (s.id === id ? updated : s)));
@@ -378,7 +417,7 @@ export const App: React.FC = () => {
   );
 
   const handleUpdateProject = useCallback(
-    async (id: string, patch: Partial<Pick<Project, 'name' | 'isActive'>>) => {
+    async (id: string, patch: Partial<Pick<Project, 'name' | 'isActive' | 'color'>>) => {
       try {
         const updated = await window.ptt.updateProject(id, patch);
         setProjects((prev) => prev.map((p) => (p.id === id ? updated : p)));
@@ -420,6 +459,7 @@ export const App: React.FC = () => {
         title: draft.title,
         projectId: draft.projectId,
         projectName: proj?.name ?? null,
+        projectColor: proj?.color ?? null,
         projectIsActive: proj?.isActive ?? null,
         estimatedSeconds: draft.estimatedSeconds,
         actualSeconds: draft.actualSeconds,
@@ -750,6 +790,7 @@ export const App: React.FC = () => {
       <TopBar
         profiles={profiles}
         activeProfileId={activeProfileId}
+        timerEnabled={settings.timerEnabled}
         activeTimerPill={activeTimerPill}
         onSwitchProfile={(id) => void handleSwitchProfile(id)}
         onCreateProfile={handleCreateProfile}
@@ -771,7 +812,10 @@ export const App: React.FC = () => {
           projects={projects}
           timeFormat={settings.timeFormat}
           notesEnabled={settings.notesEnabled}
+          timerEnabled={settings.timerEnabled}
+          hasTomorrow={Boolean(today && days.some((d) => d.date > today))}
           loadingOlder={loadingOlder}
+          loadingTomorrow={loadingTomorrow}
           autoFocusTaskId={autoFocusTaskId}
           onAutoFocusHandled={(id) => {
             setAutoFocusTaskId((curr) => (curr === id ? null : curr));
@@ -779,6 +823,7 @@ export const App: React.FC = () => {
           scrollContainerRef={scrollContainerRef}
           dayRefs={dayRefs}
           onLoadOlderDays={() => void handleLoadOlderDays()}
+          onLoadTomorrow={() => void handleLoadTomorrow()}
           onMoveOrCopyDrop={(taskId, mode, targetDate, targetSectionId, targetIndex) =>
             void handleMoveOrCopy(taskId, mode, targetDate, targetSectionId, targetIndex)
           }

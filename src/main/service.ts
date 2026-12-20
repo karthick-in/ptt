@@ -1,5 +1,12 @@
 import crypto from 'node:crypto';
 import type Database from 'better-sqlite3';
+import {
+  DEFAULT_DONE_COLOR,
+  DEFAULT_TODO_COLOR,
+  normalizeHexColor,
+  pickDefaultSectionColor,
+  pickRandomProjectColor
+} from '../shared/colors';
 import { addDays, getMonthBounds, toLocalDateString } from '../shared/dates';
 import { formatDuration } from '../shared/time';
 import type {
@@ -41,6 +48,8 @@ interface SectionRow {
   is_active: number;
   is_deleted: number;
   start_fresh_daily: number;
+  show_estimate: number;
+  color: string;
   sort_order: number;
   created_at: number;
   updated_at: number;
@@ -50,6 +59,7 @@ interface ProjectRow {
   id: string;
   profile_id: string;
   name: string;
+  color: string;
   is_active: number;
   created_at: number;
 }
@@ -62,6 +72,7 @@ interface TaskRow {
   title: string;
   project_id: string | null;
   project_name: string | null;
+  project_color: string | null;
   project_is_active: number | null;
   estimated_seconds: number;
   actual_seconds: number;
@@ -103,6 +114,8 @@ function mapSection(row: SectionRow): Section {
     isActive: row.is_active === 1,
     isDeleted: row.is_deleted === 1,
     startFreshDaily: row.start_fresh_daily === 1,
+    showEstimate: row.show_estimate === 1,
+    color: normalizeHexColor(row.color, pickDefaultSectionColor(row.name, row.sort_order)),
     sortOrder: row.sort_order,
     createdAt: row.created_at,
     updatedAt: row.updated_at
@@ -114,6 +127,7 @@ function mapProject(row: ProjectRow): Project {
     id: row.id,
     profileId: row.profile_id,
     name: row.name,
+    color: normalizeHexColor(row.color, DEFAULT_TODO_COLOR),
     isActive: row.is_active === 1,
     createdAt: row.created_at
   };
@@ -138,6 +152,7 @@ function mapTask(row: TaskRow): TaskEntry {
     title: row.title,
     projectId: row.project_id,
     projectName: row.project_name,
+    projectColor: row.project_color ? normalizeHexColor(row.project_color, DEFAULT_TODO_COLOR) : null,
     projectIsActive: row.project_is_active === null ? null : row.project_is_active === 1,
     estimatedSeconds: row.estimated_seconds,
     actualSeconds: row.actual_seconds,
@@ -192,22 +207,34 @@ export class PttService {
     const formatRaw = this.getSetting('time_format');
     const timeFormat: TimeFormat = formatRaw === 'decimal' ? 'decimal' : 'hhmm';
     const notesEnabled = this.getSetting('notes_enabled') === '1';
+    const timerSetting = this.getSetting('timer_enabled');
+    const timerEnabled = timerSetting !== '0';
     const lastProfileId = this.getSetting('last_profile_id');
-    return { theme, timeFormat, notesEnabled, lastProfileId };
+    return { theme, timeFormat, notesEnabled, timerEnabled, lastProfileId };
   }
 
   updateSettings(
-    partial: Partial<Pick<AppSettings, 'theme' | 'timeFormat' | 'notesEnabled'>>
+    partial: Partial<Pick<AppSettings, 'theme' | 'timeFormat' | 'notesEnabled' | 'timerEnabled'>>
   ): AppSettings {
-    if (partial.theme !== undefined) {
-      this.setSetting('theme', partial.theme);
-    }
-    if (partial.timeFormat !== undefined) {
-      this.setSetting('time_format', partial.timeFormat);
-    }
-    if (partial.notesEnabled !== undefined) {
-      this.setSetting('notes_enabled', partial.notesEnabled ? '1' : '0');
-    }
+    const tx = this.db.transaction(() => {
+      if (partial.theme !== undefined) {
+        this.setSetting('theme', partial.theme);
+      }
+      if (partial.timeFormat !== undefined) {
+        this.setSetting('time_format', partial.timeFormat);
+      }
+      if (partial.notesEnabled !== undefined) {
+        this.setSetting('notes_enabled', partial.notesEnabled ? '1' : '0');
+      }
+      if (partial.timerEnabled !== undefined) {
+        this.setSetting('timer_enabled', partial.timerEnabled ? '1' : '0');
+        // Stop/clear any running or paused timers immediately when hiding the timer feature
+        if (!partial.timerEnabled) {
+          this.db.prepare('DELETE FROM task_timers').run();
+        }
+      }
+    });
+    tx();
     return this.getSettings();
   }
 
@@ -238,20 +265,20 @@ export class PttService {
         .prepare('INSERT INTO profiles (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)')
         .run(profileId, trimmed, now, now);
 
-      // Default sections: TODO (copy previous day) and DAILY DONE (start fresh)
+      // Default sections: TODO (copy previous day, blue) and DAILY DONE (start fresh, green)
       this.db
         .prepare(
-          `INSERT INTO sections (id, profile_id, name, is_active, is_deleted, start_fresh_daily, sort_order, created_at, updated_at)
-           VALUES (?, ?, ?, 1, 0, ?, ?, ?, ?)`
+          `INSERT INTO sections (id, profile_id, name, is_active, is_deleted, start_fresh_daily, show_estimate, color, sort_order, created_at, updated_at)
+           VALUES (?, ?, ?, 1, 0, ?, 0, ?, ?, ?, ?)`
         )
-        .run(uuid(), profileId, 'TODO', 0, 0, now, now);
+        .run(uuid(), profileId, 'TODO', 0, DEFAULT_TODO_COLOR, 0, now, now);
 
       this.db
         .prepare(
-          `INSERT INTO sections (id, profile_id, name, is_active, is_deleted, start_fresh_daily, sort_order, created_at, updated_at)
-           VALUES (?, ?, ?, 1, 0, ?, ?, ?, ?)`
+          `INSERT INTO sections (id, profile_id, name, is_active, is_deleted, start_fresh_daily, show_estimate, color, sort_order, created_at, updated_at)
+           VALUES (?, ?, ?, 1, 0, ?, 0, ?, ?, ?, ?)`
         )
-        .run(uuid(), profileId, 'DAILY DONE', 1, 1, now, now);
+        .run(uuid(), profileId, 'DAILY DONE', 1, DEFAULT_DONE_COLOR, 1, now, now);
 
       // Mark today as initialized for the brand-new profile
       this.db
@@ -464,7 +491,7 @@ export class PttService {
   private getTaskById(id: string): TaskEntry {
     const row = this.db
       .prepare(
-        `SELECT te.*, p.name as project_name, p.is_active as project_is_active,
+        `SELECT te.*, p.name as project_name, p.color as project_color, p.is_active as project_is_active,
                 tt.status as timer_status, tt.accumulated_ms as timer_accumulated_ms,
                 tt.started_at as timer_started_at
          FROM task_entries te
@@ -479,6 +506,7 @@ export class PttService {
   }
 
   getActiveTimerPill(): ActiveTimerPill | null {
+    if (!this.getSettings().timerEnabled) return null;
     const row = this.db
       .prepare(
         `SELECT tt.task_entry_id, te.profile_id, pr.name as profile_name,
@@ -529,7 +557,7 @@ export class PttService {
     const placeholders = dates.map(() => '?').join(',');
     const taskRows = this.db
       .prepare(
-        `SELECT te.*, p.name as project_name, p.is_active as project_is_active,
+        `SELECT te.*, p.name as project_name, p.color as project_color, p.is_active as project_is_active,
                 tt.status as timer_status, tt.accumulated_ms as timer_accumulated_ms,
                 tt.started_at as timer_started_at
          FROM task_entries te
@@ -574,7 +602,8 @@ export class PttService {
   }
 
   private defaultDates(today: string): string[] {
-    return [addDays(today, -1), today, addDays(today, 1)];
+    // Default landing view shows only Yesterday and Today (Tomorrow is loaded on demand)
+    return [addDays(today, -1), today];
   }
 
   bootstrap(): WorkspaceBootstrap {
@@ -659,7 +688,7 @@ export class PttService {
       return { rolledOver: true, today, notices, workspace: null };
     }
 
-    const nextDates = Array.from(new Set([...dates, addDays(today, -1), today, addDays(today, 1)]))
+    const nextDates = Array.from(new Set([...dates, addDays(today, -1), today]))
       .filter((d) => d <= addDays(today, 1))
       .sort();
 
@@ -715,23 +744,41 @@ export class PttService {
 
   // ---- Sections ----
 
-  createSection(profileId: string, name: string, startFreshDaily: boolean): Section {
+  createSection(
+    profileId: string,
+    name: string,
+    startFreshDaily: boolean,
+    color?: string,
+    showEstimate = false
+  ): Section {
     const trimmed = name.trim();
     if (!trimmed) throw new Error('Section name cannot be empty.');
     const now = Date.now();
     const id = uuid();
-    const maxOrderRow = this.db
+    const countRow = this.db
       .prepare(
-        'SELECT COALESCE(MAX(sort_order), -1) as max_order FROM sections WHERE profile_id = ? AND is_deleted = 0'
+        'SELECT COALESCE(MAX(sort_order), -1) as max_order, COUNT(*) as cnt FROM sections WHERE profile_id = ? AND is_deleted = 0'
       )
-      .get(profileId) as { max_order: number };
+      .get(profileId) as { max_order: number; cnt: number };
+
+    const safeColor = normalizeHexColor(color, pickDefaultSectionColor(trimmed, countRow.cnt));
 
     this.db
       .prepare(
-        `INSERT INTO sections (id, profile_id, name, is_active, is_deleted, start_fresh_daily, sort_order, created_at, updated_at)
-         VALUES (?, ?, ?, 1, 0, ?, ?, ?, ?)`
+        `INSERT INTO sections (id, profile_id, name, is_active, is_deleted, start_fresh_daily, show_estimate, color, sort_order, created_at, updated_at)
+         VALUES (?, ?, ?, 1, 0, ?, ?, ?, ?, ?, ?)`
       )
-      .run(id, profileId, trimmed, startFreshDaily ? 1 : 0, maxOrderRow.max_order + 1, now, now);
+      .run(
+        id,
+        profileId,
+        trimmed,
+        startFreshDaily ? 1 : 0,
+        showEstimate ? 1 : 0,
+        safeColor,
+        countRow.max_order + 1,
+        now,
+        now
+      );
 
     const row = this.db.prepare('SELECT * FROM sections WHERE id = ?').get(id) as SectionRow;
     return mapSection(row);
@@ -739,7 +786,7 @@ export class PttService {
 
   updateSection(
     id: string,
-    patch: Partial<Pick<Section, 'name' | 'isActive' | 'startFreshDaily'>>
+    patch: Partial<Pick<Section, 'name' | 'isActive' | 'startFreshDaily' | 'showEstimate' | 'color'>>
   ): Section {
     const existing = this.db
       .prepare('SELECT * FROM sections WHERE id = ? AND is_deleted = 0')
@@ -755,14 +802,20 @@ export class PttService {
           ? 1
           : 0
         : existing.start_fresh_daily;
+    const showEstimate =
+      patch.showEstimate !== undefined ? (patch.showEstimate ? 1 : 0) : existing.show_estimate;
+    const color =
+      patch.color !== undefined
+        ? normalizeHexColor(patch.color, existing.color || DEFAULT_TODO_COLOR)
+        : existing.color;
     const now = Date.now();
 
     const tx = this.db.transaction(() => {
       this.db
         .prepare(
-          'UPDATE sections SET name = ?, is_active = ?, start_fresh_daily = ?, updated_at = ? WHERE id = ?'
+          'UPDATE sections SET name = ?, is_active = ?, start_fresh_daily = ?, show_estimate = ?, color = ?, updated_at = ? WHERE id = ?'
         )
-        .run(name, isActive, startFreshDaily, now, id);
+        .run(name, isActive, startFreshDaily, showEstimate, color, now, id);
 
       // If deactivated, stop any active timer on tasks inside this section
       if (isActive === 0) {
@@ -813,19 +866,30 @@ export class PttService {
 
   // ---- Projects ----
 
-  createProject(profileId: string, name: string): Project {
+  createProject(profileId: string, name: string, color?: string): Project {
     const trimmed = name.trim();
     if (!trimmed) throw new Error('Project name cannot be empty.');
     const id = uuid();
     const now = Date.now();
+    const existingColors = (
+      this.db
+        .prepare('SELECT color FROM projects WHERE profile_id = ?')
+        .all(profileId) as Array<{ color: string }>
+    ).map((r) => r.color);
+    const chosenColor = color
+      ? normalizeHexColor(color, pickRandomProjectColor(existingColors))
+      : pickRandomProjectColor(existingColors);
+
     this.db
-      .prepare('INSERT INTO projects (id, profile_id, name, is_active, created_at) VALUES (?, ?, ?, 1, ?)')
-      .run(id, profileId, trimmed, now);
+      .prepare(
+        'INSERT INTO projects (id, profile_id, name, color, is_active, created_at) VALUES (?, ?, ?, ?, 1, ?)'
+      )
+      .run(id, profileId, trimmed, chosenColor, now);
     const row = this.db.prepare('SELECT * FROM projects WHERE id = ?').get(id) as ProjectRow;
     return mapProject(row);
   }
 
-  updateProject(id: string, patch: Partial<Pick<Project, 'name' | 'isActive'>>): Project {
+  updateProject(id: string, patch: Partial<Pick<Project, 'name' | 'isActive' | 'color'>>): Project {
     const existing = this.db.prepare('SELECT * FROM projects WHERE id = ?').get(id) as
       | ProjectRow
       | undefined;
@@ -834,10 +898,14 @@ export class PttService {
     const name = patch.name !== undefined ? patch.name.trim() : existing.name;
     if (!name) throw new Error('Project name cannot be empty.');
     const isActive = patch.isActive !== undefined ? (patch.isActive ? 1 : 0) : existing.is_active;
+    const color =
+      patch.color !== undefined
+        ? normalizeHexColor(patch.color, existing.color || DEFAULT_TODO_COLOR)
+        : existing.color;
 
     this.db
-      .prepare('UPDATE projects SET name = ?, is_active = ? WHERE id = ?')
-      .run(name, isActive, id);
+      .prepare('UPDATE projects SET name = ?, color = ?, is_active = ? WHERE id = ?')
+      .run(name, color, isActive, id);
 
     const row = this.db.prepare('SELECT * FROM projects WHERE id = ?').get(id) as ProjectRow;
     return mapProject(row);
@@ -1183,6 +1251,9 @@ export class PttService {
   }
 
   startTimer(taskId: string): ActiveTimerPill | null {
+    if (!this.getSettings().timerEnabled) {
+      throw new Error('Timer feature is currently hidden in Settings.');
+    }
     this.assertTodayEditableTask(taskId);
     const now = Date.now();
 

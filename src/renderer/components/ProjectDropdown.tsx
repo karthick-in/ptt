@@ -5,6 +5,7 @@ import { ChevronDownIcon, PlusIcon } from './Icons';
 interface ProjectDropdownProps {
   projectId: string | null;
   projectName: string | null;
+  projectColor: string | null;
   projectIsActive: boolean | null;
   projects: Project[];
   readOnly: boolean;
@@ -15,6 +16,7 @@ interface ProjectDropdownProps {
 export const ProjectDropdown: React.FC<ProjectDropdownProps> = ({
   projectId,
   projectName,
+  projectColor,
   projectIsActive,
   projects,
   readOnly,
@@ -51,6 +53,9 @@ export const ProjectDropdown: React.FC<ProjectDropdownProps> = ({
         className="project-badge is-readonly"
         title={projectIsActive === false ? `${projectName} (inactive)` : projectName}
       >
+        {projectColor && (
+          <span className="project-color-dot" style={{ backgroundColor: projectColor }} />
+        )}
         <span className="project-badge-text">{projectName}</span>
       </span>
     );
@@ -87,6 +92,9 @@ export const ProjectDropdown: React.FC<ProjectDropdownProps> = ({
             : 'Select or add project'
         }
       >
+        {projectColor && (
+          <span className="project-color-dot" style={{ backgroundColor: projectColor }} />
+        )}
         <span className="project-badge-text">{projectName ?? 'Project'}</span>
         <ChevronDownIcon size={10} />
       </button>
@@ -115,13 +123,21 @@ export const ProjectDropdown: React.FC<ProjectDropdownProps> = ({
                   setOpen(false);
                 }}
               >
-                <span>{p.name}</span>
+                <span className="dropdown-project-option">
+                  <span className="project-color-dot" style={{ backgroundColor: p.color }} />
+                  <span>{p.name}</span>
+                </span>
               </button>
             ))}
 
             {projectId !== null && projectIsActive === false && projectName && (
               <div className="dropdown-item is-selected" style={{ opacity: 0.75, cursor: 'default' }}>
-                <span>{projectName} (inactive)</span>
+                <span className="dropdown-project-option">
+                  {projectColor && (
+                    <span className="project-color-dot" style={{ backgroundColor: projectColor }} />
+                  )}
+                  <span>{projectName} (inactive)</span>
+                </span>
               </div>
             )}
           </div>

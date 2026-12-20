@@ -15,6 +15,7 @@ export interface AppSettings {
   theme: ThemeSetting;
   timeFormat: TimeFormat;
   notesEnabled: boolean;
+  timerEnabled: boolean;
   lastProfileId: string | null;
 }
 
@@ -32,6 +33,8 @@ export interface Section {
   isActive: boolean;
   isDeleted: boolean;
   startFreshDaily: boolean;
+  showEstimate: boolean;
+  color: string;
   sortOrder: number;
   createdAt: number;
   updatedAt: number;
@@ -41,6 +44,7 @@ export interface Project {
   id: string;
   profileId: string;
   name: string;
+  color: string;
   isActive: boolean;
   createdAt: number;
 }
@@ -72,6 +76,7 @@ export interface TaskEntry {
   title: string;
   projectId: string | null;
   projectName: string | null;
+  projectColor: string | null;
   projectIsActive: boolean | null;
   estimatedSeconds: number;
   actualSeconds: number;
@@ -173,7 +178,9 @@ export interface PttApi {
   }>;
 
   // Settings
-  updateSettings: (partial: Partial<Pick<AppSettings, 'theme' | 'timeFormat' | 'notesEnabled'>>) => Promise<AppSettings>;
+  updateSettings: (
+    partial: Partial<Pick<AppSettings, 'theme' | 'timeFormat' | 'notesEnabled' | 'timerEnabled'>>
+  ) => Promise<AppSettings>;
   openBackupsFolder: () => Promise<void>;
 
   // Profiles
@@ -182,14 +189,26 @@ export interface PttApi {
   deleteProfile: (id: string) => Promise<WorkspaceBootstrap>;
 
   // Sections
-  createSection: (profileId: string, name: string, startFreshDaily: boolean) => Promise<Section>;
-  updateSection: (id: string, patch: Partial<Pick<Section, 'name' | 'isActive' | 'startFreshDaily'>>) => Promise<Section>;
+  createSection: (
+    profileId: string,
+    name: string,
+    startFreshDaily: boolean,
+    color?: string,
+    showEstimate?: boolean
+  ) => Promise<Section>;
+  updateSection: (
+    id: string,
+    patch: Partial<Pick<Section, 'name' | 'isActive' | 'startFreshDaily' | 'showEstimate' | 'color'>>
+  ) => Promise<Section>;
   reorderSections: (profileId: string, orderedIds: string[]) => Promise<Section[]>;
   deleteSection: (id: string) => Promise<void>;
 
   // Projects
-  createProject: (profileId: string, name: string) => Promise<Project>;
-  updateProject: (id: string, patch: Partial<Pick<Project, 'name' | 'isActive'>>) => Promise<Project>;
+  createProject: (profileId: string, name: string, color?: string) => Promise<Project>;
+  updateProject: (
+    id: string,
+    patch: Partial<Pick<Project, 'name' | 'isActive' | 'color'>>
+  ) => Promise<Project>;
 
   // Tasks
   createTask: (input: CreateTaskInput) => Promise<TaskEntry>;

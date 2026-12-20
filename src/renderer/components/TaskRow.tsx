@@ -24,6 +24,8 @@ interface TaskRowProps {
   task: TaskEntry;
   isToday: boolean;
   readOnly: boolean;
+  showEstimate: boolean;
+  timerEnabled: boolean;
   projects: Project[];
   timeFormat: TimeFormat;
   notesEnabled: boolean;
@@ -57,6 +59,8 @@ export const TaskRow: React.FC<TaskRowProps> = ({
   task,
   isToday,
   readOnly,
+  showEstimate,
+  timerEnabled,
   projects,
   timeFormat,
   notesEnabled,
@@ -87,12 +91,14 @@ export const TaskRow: React.FC<TaskRowProps> = ({
   const saveTimerRef = useRef<number | null>(null);
   const committedRef = useRef(false);
 
-  const timer = task.timer;
-  const isTimerRunning = isToday && !readOnly && timer?.status === 'running';
-  const now = useNow(isTimerRunning);
-  const elapsedMs = isToday && !readOnly ? computeElapsedMs(timer, now) : 0;
+  const showTimerRow = isToday && !readOnly && timerEnabled;
+  const showSubLine = showEstimate || showTimerRow;
 
-  // Handle seamless focus handoff when newly created by typing in "Add a task..."
+  const timer = task.timer;
+  const isTimerRunning = showTimerRow && timer?.status === 'running';
+  const now = useNow(isTimerRunning);
+  const elapsedMs = showTimerRow ? computeElapsedMs(timer, now) : 0;
+
   useEffect(() => {
     if (autoFocusTitle) {
       committedRef.current = false;
@@ -229,13 +235,19 @@ export const TaskRow: React.FC<TaskRowProps> = ({
   const actualText = formatDuration(task.actualSeconds, timeFormat);
   const estText = formatDurationOrEmpty(task.estimatedSeconds, timeFormat);
 
+  const rowStyle: React.CSSProperties = {
+    borderLeftColor: task.projectColor ?? 'transparent'
+  };
+
   return (
     <div
-      className={`task-row ${readOnly ? 'is-readonly' : ''} ${isDragging ? 'is-dragging' : ''}`}
+      className={`task-row ${readOnly ? 'is-readonly' : ''} ${isDragging ? 'is-dragging' : ''} ${task.projectColor ? 'has-project-color' : ''}`}
+      style={rowStyle}
       data-task-id={task.id}
       onDragOver={readOnly ? undefined : onDragOverRow}
       onContextMenu={readOnly ? undefined : (e) => onContextMenu(e, task)}
     >
+      {/* Line 1: Drag handles, Project dropdown, Task title, and Actual Hours on the SAME line */}
       <div className="task-main-line">
         {!readOnly && (
           <div className="drag-handles">
@@ -265,6 +277,7 @@ export const TaskRow: React.FC<TaskRowProps> = ({
         <ProjectDropdown
           projectId={task.projectId}
           projectName={task.projectName}
+          projectColor={task.projectColor}
           projectIsActive={task.projectIsActive}
           projects={projects}
           readOnly={readOnly}
@@ -296,11 +309,8 @@ export const TaskRow: React.FC<TaskRowProps> = ({
             </span>
           )}
         </div>
-      </div>
 
-      <div className="task-controls-line">
-        <div className="task-meta">
-          <span className="meta-label">Hrs</span>
+        <div className="task-hours-cell">
           {editingField === 'actual' ? (
             <input
               type="text"
@@ -327,93 +337,104 @@ export const TaskRow: React.FC<TaskRowProps> = ({
               {task.actualSeconds === 0 ? (readOnly ? '—' : actualText) : actualText}
             </button>
           )}
-
-          <span className="meta-label" style={{ marginLeft: 4 }}>Est</span>
-          {editingField === 'est' ? (
-            <input
-              type="text"
-              className="inline-input inline-input-time"
-              value={draft}
-              placeholder={timeFormat === 'decimal' ? '0.00' : '0:00'}
-              onChange={(e) => setDraft(e.target.value)}
-              onBlur={() => void commitEdit(false)}
-              onKeyDown={(e) => handleInputKey(e)}
-              autoFocus
-            />
-          ) : (
-            <button
-              type="button"
-              className={`time-chip is-est tabular ${!estText ? 'is-empty' : ''} ${readOnly ? 'is-readonly' : ''}`}
-              onClick={() => startEdit('est')}
-              disabled={readOnly}
-              title={readOnly ? 'Estimated hours' : 'Estimated hours (click to edit)'}
-            >
-              {estText || (readOnly ? '—' : '0:00')}
-            </button>
-          )}
         </div>
+      </div>
 
-        {isToday && !readOnly && (
-          <div
-            className="task-timer"
-            title="Optional stopwatch — click Add to append elapsed time to Hrs and reset"
-          >
-            <span
-              className={`timer-readout tabular ${
-                timer?.status === 'running'
-                  ? 'is-running'
-                  : timer?.status === 'paused'
-                    ? 'is-paused'
-                    : ''
-              }`}
-            >
-              {formatStopwatch(elapsedMs)}
-            </span>
-
-            {timer?.status === 'running' ? (
-              <button
-                type="button"
-                className="timer-btn is-pause"
-                title="Pause timer"
-                onClick={() => onPauseTimer(task.id)}
-              >
-                <PauseIcon size={10} />
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="timer-btn is-play"
-                title={timer?.status === 'paused' ? 'Resume timer' : 'Start timer'}
-                onClick={() => onStartTimer(task.id)}
-              >
-                <PlayIcon size={10} />
-              </button>
-            )}
-
-            {timer && (
+      {/* Line 2 (only shown when Estimate is enabled for section OR Today's Timer is enabled) */}
+      {showSubLine && (
+        <div className="task-sub-line">
+          <div className="task-est-wrap">
+            {showEstimate && (
               <>
-                <button
-                  type="button"
-                  className="timer-btn is-append"
-                  title="Append elapsed time to actual hours and reset timer to 00:00:00"
-                  onClick={() => onAppendTimer(task.id)}
-                >
-                  <PlusIcon size={10} />
-                  <span>Add</span>
-                </button>
-                <button
-                  type="button"
-                  className="timer-btn is-stop"
-                  title="Stop & reset timer (discard without appending)"
-                  onClick={() => onStopTimer(task.id)}
-                >
-                  <StopIcon size={9} />
-                </button>
+                <span className="meta-label">Est</span>
+                {editingField === 'est' ? (
+                  <input
+                    type="text"
+                    className="inline-input inline-input-time"
+                    value={draft}
+                    placeholder={timeFormat === 'decimal' ? '0.00' : '0:00'}
+                    onChange={(e) => setDraft(e.target.value)}
+                    onBlur={() => void commitEdit(false)}
+                    onKeyDown={(e) => handleInputKey(e)}
+                    autoFocus
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    className={`time-chip is-est tabular ${!estText ? 'is-empty' : ''} ${readOnly ? 'is-readonly' : ''}`}
+                    onClick={() => startEdit('est')}
+                    disabled={readOnly}
+                    title={readOnly ? 'Estimated hours' : 'Estimated hours (click to edit)'}
+                  >
+                    {estText || (readOnly ? '—' : '0:00')}
+                  </button>
+                )}
               </>
             )}
           </div>
-        )}
-      </div>
+
+          {showTimerRow && (
+            <div
+              className="task-timer"
+              title="Optional stopwatch — click Add to append elapsed time to hours and reset"
+            >
+              <span
+                className={`timer-readout tabular ${
+                  timer?.status === 'running'
+                    ? 'is-running'
+                    : timer?.status === 'paused'
+                      ? 'is-paused'
+                      : ''
+                }`}
+              >
+                {formatStopwatch(elapsedMs)}
+              </span>
+
+              {timer?.status === 'running' ? (
+                <button
+                  type="button"
+                  className="timer-btn is-pause"
+                  title="Pause timer"
+                  onClick={() => onPauseTimer(task.id)}
+                >
+                  <PauseIcon size={10} />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="timer-btn is-play"
+                  title={timer?.status === 'paused' ? 'Resume timer' : 'Start timer'}
+                  onClick={() => onStartTimer(task.id)}
+                >
+                  <PlayIcon size={10} />
+                </button>
+              )}
+
+              {timer && (
+                <>
+                  <button
+                    type="button"
+                    className="timer-btn is-append"
+                    title="Append elapsed time to actual hours and reset timer to 00:00:00"
+                    onClick={() => onAppendTimer(task.id)}
+                  >
+                    <PlusIcon size={10} />
+                    <span>Add</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="timer-btn is-stop"
+                    title="Stop & reset timer (discard without appending)"
+                    onClick={() => onStopTimer(task.id)}
+                  >
+                    <StopIcon size={9} />
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {notesEnabled && (editingField === 'notes' || task.notes || !readOnly) && (
         <div className="task-notes-line">

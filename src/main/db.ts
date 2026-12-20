@@ -1,6 +1,7 @@
 import Database from 'better-sqlite3';
 import fs from 'node:fs';
 import path from 'node:path';
+import { pickDefaultSectionColor, PROJECT_COLOR_PRESETS } from '../shared/colors';
 import { toLocalDateString } from '../shared/dates';
 
 export interface DbPaths {
@@ -57,6 +58,8 @@ function initSchema(db: Database.Database): void {
       is_active INTEGER NOT NULL DEFAULT 1,
       is_deleted INTEGER NOT NULL DEFAULT 0,
       start_fresh_daily INTEGER NOT NULL DEFAULT 1,
+      show_estimate INTEGER NOT NULL DEFAULT 0,
+      color TEXT NOT NULL DEFAULT '',
       sort_order INTEGER NOT NULL DEFAULT 0,
       created_at INTEGER NOT NULL,
       updated_at INTEGER NOT NULL,
@@ -70,6 +73,7 @@ function initSchema(db: Database.Database): void {
       id TEXT PRIMARY KEY,
       profile_id TEXT NOT NULL,
       name TEXT NOT NULL,
+      color TEXT NOT NULL DEFAULT '',
       is_active INTEGER NOT NULL DEFAULT 1,
       created_at INTEGER NOT NULL,
       FOREIGN KEY (profile_id) REFERENCES profiles(id) ON DELETE CASCADE
@@ -125,6 +129,56 @@ function initSchema(db: Database.Database): void {
     CREATE UNIQUE INDEX IF NOT EXISTS idx_single_running_timer
       ON task_timers(status) WHERE status = 'running';
   `);
+
+  migrateSchema(db);
+}
+
+function tableHasColumn(db: Database.Database, table: string, column: string): boolean {
+  const cols = db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>;
+  return cols.some((c) => c.name === column);
+}
+
+function migrateSchema(db: Database.Database): void {
+  if (!tableHasColumn(db, 'sections', 'show_estimate')) {
+    db.exec('ALTER TABLE sections ADD COLUMN show_estimate INTEGER NOT NULL DEFAULT 0');
+  }
+  if (!tableHasColumn(db, 'sections', 'color')) {
+    db.exec("ALTER TABLE sections ADD COLUMN color TEXT NOT NULL DEFAULT ''");
+  }
+  if (!tableHasColumn(db, 'projects', 'color')) {
+    db.exec("ALTER TABLE projects ADD COLUMN color TEXT NOT NULL DEFAULT ''");
+  }
+
+  // Backfill default colors for existing sections that have no color yet
+  const emptySections = db
+    .prepare("SELECT id, profile_id, name, sort_order FROM sections WHERE color = '' ORDER BY profile_id, sort_order ASC, created_at ASC")
+    .all() as Array<{ id: string; profile_id: string; name: string; sort_order: number }>;
+
+  if (emptySections.length > 0) {
+    const updateSec = db.prepare('UPDATE sections SET color = ? WHERE id = ?');
+    const countsByProfile = new Map<string, number>();
+    for (const sec of emptySections) {
+      const idx = countsByProfile.get(sec.profile_id) ?? 0;
+      countsByProfile.set(sec.profile_id, idx + 1);
+      updateSec.run(pickDefaultSectionColor(sec.name, idx), sec.id);
+    }
+  }
+
+  // Backfill preset colors for existing projects that have no color yet
+  const emptyProjects = db
+    .prepare("SELECT id, profile_id FROM projects WHERE color = '' ORDER BY profile_id, created_at ASC")
+    .all() as Array<{ id: string; profile_id: string }>;
+
+  if (emptyProjects.length > 0) {
+    const updateProj = db.prepare('UPDATE projects SET color = ? WHERE id = ?');
+    const countsByProfile = new Map<string, number>();
+    for (const proj of emptyProjects) {
+      const idx = countsByProfile.get(proj.profile_id) ?? 0;
+      countsByProfile.set(proj.profile_id, idx + 1);
+      const color = PROJECT_COLOR_PRESETS[idx % PROJECT_COLOR_PRESETS.length].hex;
+      updateProj.run(color, proj.id);
+    }
+  }
 }
 
 /**

@@ -14,14 +14,15 @@ const api: PttApi = {
   renameProfile: (id, name) => ipcRenderer.invoke('ptt:renameProfile', id, name),
   deleteProfile: (id) => ipcRenderer.invoke('ptt:deleteProfile', id),
 
-  createSection: (profileId, name, startFreshDaily) =>
-    ipcRenderer.invoke('ptt:createSection', profileId, name, startFreshDaily),
+  createSection: (profileId, name, startFreshDaily, color, showEstimate) =>
+    ipcRenderer.invoke('ptt:createSection', profileId, name, startFreshDaily, color, showEstimate),
   updateSection: (id, patch) => ipcRenderer.invoke('ptt:updateSection', id, patch),
   reorderSections: (profileId, orderedIds) =>
     ipcRenderer.invoke('ptt:reorderSections', profileId, orderedIds),
   deleteSection: (id) => ipcRenderer.invoke('ptt:deleteSection', id),
 
-  createProject: (profileId, name) => ipcRenderer.invoke('ptt:createProject', profileId, name),
+  createProject: (profileId, name, color) =>
+    ipcRenderer.invoke('ptt:createProject', profileId, name, color),
   updateProject: (id, patch) => ipcRenderer.invoke('ptt:updateProject', id, patch),
 
   createTask: (input) => ipcRenderer.invoke('ptt:createTask', input),

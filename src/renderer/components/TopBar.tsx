@@ -15,6 +15,7 @@ import {
 interface TopBarProps {
   profiles: Profile[];
   activeProfileId: string | null;
+  timerEnabled: boolean;
   activeTimerPill: ActiveTimerPill | null;
   onSwitchProfile: (profileId: string) => void;
   onCreateProfile: (name: string) => Promise<void>;
@@ -30,6 +31,7 @@ interface TopBarProps {
 export const TopBar: React.FC<TopBarProps> = ({
   profiles,
   activeProfileId,
+  timerEnabled,
   activeTimerPill,
   onSwitchProfile,
   onCreateProfile,
@@ -123,7 +125,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         </div>
       )}
 
-      {activeTimerPill && (
+      {timerEnabled && activeTimerPill && (
         <div
           className={`timer-pill ${activeTimerPill.status === 'running' ? 'is-running' : ''}`}
           title={`${activeTimerPill.profileName} · ${activeTimerPill.sectionName} · ${activeTimerPill.title}`}

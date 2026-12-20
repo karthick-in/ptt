@@ -38,8 +38,10 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle(
     'ptt:updateSettings',
-    (_e, partial: Partial<Pick<AppSettings, 'theme' | 'timeFormat' | 'notesEnabled'>>) =>
-      requireService().updateSettings(partial)
+    (
+      _e,
+      partial: Partial<Pick<AppSettings, 'theme' | 'timeFormat' | 'notesEnabled' | 'timerEnabled'>>
+    ) => requireService().updateSettings(partial)
   );
   ipcMain.handle('ptt:openBackupsFolder', async () => {
     if (!dbPaths) return;
@@ -55,25 +57,34 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle(
     'ptt:createSection',
-    (_e, profileId: string, name: string, startFreshDaily: boolean) =>
-      requireService().createSection(profileId, name, startFreshDaily)
+    (
+      _e,
+      profileId: string,
+      name: string,
+      startFreshDaily: boolean,
+      color?: string,
+      showEstimate?: boolean
+    ) => requireService().createSection(profileId, name, startFreshDaily, color, showEstimate)
   );
   ipcMain.handle(
     'ptt:updateSection',
-    (_e, id: string, patch: Partial<Pick<Section, 'name' | 'isActive' | 'startFreshDaily'>>) =>
-      requireService().updateSection(id, patch)
+    (
+      _e,
+      id: string,
+      patch: Partial<Pick<Section, 'name' | 'isActive' | 'startFreshDaily' | 'showEstimate' | 'color'>>
+    ) => requireService().updateSection(id, patch)
   );
   ipcMain.handle('ptt:reorderSections', (_e, profileId: string, orderedIds: string[]) =>
     requireService().reorderSections(profileId, orderedIds)
   );
   ipcMain.handle('ptt:deleteSection', (_e, id: string) => requireService().deleteSection(id));
 
-  ipcMain.handle('ptt:createProject', (_e, profileId: string, name: string) =>
-    requireService().createProject(profileId, name)
+  ipcMain.handle('ptt:createProject', (_e, profileId: string, name: string, color?: string) =>
+    requireService().createProject(profileId, name, color)
   );
   ipcMain.handle(
     'ptt:updateProject',
-    (_e, id: string, patch: { name?: string; isActive?: boolean }) =>
+    (_e, id: string, patch: { name?: string; isActive?: boolean; color?: string }) =>
       requireService().updateProject(id, patch)
   );
 
