@@ -7,7 +7,7 @@ import {
   pickDefaultSectionColor,
   pickRandomProjectColor
 } from '../shared/colors';
-import { addDays, getMonthBounds, toLocalDateString } from '../shared/dates';
+import { addDays, dateRange, getMonthBounds, parseLocalDate, toLocalDateString } from '../shared/dates';
 import { formatDuration } from '../shared/time';
 import type {
   ActiveTimerPill,
@@ -19,6 +19,14 @@ import type {
   MoveOrCopyTaskInput,
   Profile,
   Project,
+  ReportData,
+  ReportDailyPoint,
+  ReportHeatmapPoint,
+  ReportProjectBreakdown,
+  ReportQueryOptions,
+  ReportSectionBreakdown,
+  ReportTaskRow,
+  ReportWeekdayPoint,
   Section,
   TaskEntry,
   TaskSortBy,
@@ -1455,6 +1463,331 @@ export class PttService {
       csv: '\uFEFF' + lines.join('\r\n'), // UTF-8 BOM for clean Excel import
       rowCount: rows.length,
       defaultFilename
+    };
+  }
+
+  // ---- Reports / Dashboard ----
+
+  private buildFilterClauses(
+    profileId: string,
+    startDate: string,
+    endDate: string,
+    sectionIds: string[],
+    projectIds: string[]
+  ): { where: string; params: unknown[] } {
+    const clauses: string[] = ['te.profile_id = ?', 'te.date >= ?', 'te.date <= ?'];
+    const params: unknown[] = [profileId, startDate, endDate];
+
+    if (sectionIds.length > 0) {
+      clauses.push(`te.section_id IN (${sectionIds.map(() => '?').join(',')})`);
+      params.push(...sectionIds);
+    }
+
+    if (projectIds.length > 0) {
+      const includeNone = projectIds.includes('__none__');
+      const realProjectIds = projectIds.filter((id) => id !== '__none__');
+      const projParts: string[] = [];
+      if (realProjectIds.length > 0) {
+        projParts.push(`te.project_id IN (${realProjectIds.map(() => '?').join(',')})`);
+        params.push(...realProjectIds);
+      }
+      if (includeNone) {
+        projParts.push('te.project_id IS NULL');
+      }
+      if (projParts.length > 0) {
+        clauses.push(`(${projParts.join(' OR ')})`);
+      }
+    }
+
+    return { where: clauses.join(' AND '), params };
+  }
+
+  getReportData(options: ReportQueryOptions): ReportData {
+    const { profileId, sectionIds, projectIds } = options;
+    const startDate = options.startDate <= options.endDate ? options.startDate : options.endDate;
+    const endDate = options.startDate <= options.endDate ? options.endDate : options.startDate;
+
+    const allDays = dateRange(startDate, endDate);
+    const totalDays = Math.max(1, allDays.length);
+
+    // Equal-length previous period for delta comparison
+    const prevEnd = addDays(startDate, -1);
+    const prevStart = addDays(prevEnd, -(totalDays - 1));
+
+    const { where, params } = this.buildFilterClauses(
+      profileId,
+      startDate,
+      endDate,
+      sectionIds,
+      projectIds
+    );
+
+    const taskRows = this.db
+      .prepare(
+        `SELECT te.id, te.date, te.title, te.estimated_seconds, te.actual_seconds,
+                te.project_id, p.name as project_name, p.color as project_color, p.is_active as project_is_active,
+                te.section_id, s.name as section_name, s.color as section_color,
+                s.is_active as section_is_active, s.is_deleted as section_is_deleted, s.sort_order as section_sort
+         FROM task_entries te
+         JOIN sections s ON s.id = te.section_id
+         LEFT JOIN projects p ON p.id = te.project_id
+         WHERE ${where}
+         ORDER BY te.date DESC, te.actual_seconds DESC, te.created_at DESC`
+      )
+      .all(...params) as Array<{
+      id: string;
+      date: string;
+      title: string;
+      estimated_seconds: number;
+      actual_seconds: number;
+      project_id: string | null;
+      project_name: string | null;
+      project_color: string | null;
+      project_is_active: number | null;
+      section_id: string;
+      section_name: string;
+      section_color: string;
+      section_is_active: number;
+      section_is_deleted: number;
+      section_sort: number;
+    }>;
+
+    // Previous period total
+    const prevFilter = this.buildFilterClauses(
+      profileId,
+      prevStart,
+      prevEnd,
+      sectionIds,
+      projectIds
+    );
+    const prevRow = this.db
+      .prepare(`SELECT COALESCE(SUM(te.actual_seconds), 0) as total FROM task_entries te WHERE ${prevFilter.where}`)
+      .get(...prevFilter.params) as { total: number };
+    const prevPeriodActualSeconds = prevRow.total;
+
+    // Heatmap covers last 112 days (16 full weeks ending on today or endDate, whichever is later)
+    const today = toLocalDateString();
+    const heatEnd = endDate > today ? endDate : today;
+    const heatStart = addDays(heatEnd, -111);
+    const heatFilter = this.buildFilterClauses(
+      profileId,
+      heatStart,
+      heatEnd,
+      sectionIds,
+      projectIds
+    );
+    const heatRows = this.db
+      .prepare(
+        `SELECT te.date, COALESCE(SUM(te.actual_seconds), 0) as total_seconds, COUNT(*) as task_count
+         FROM task_entries te
+         WHERE ${heatFilter.where}
+         GROUP BY te.date`
+      )
+      .all(...heatFilter.params) as Array<{
+      date: string;
+      total_seconds: number;
+      task_count: number;
+    }>;
+    const heatMapByDate = new Map(heatRows.map((r) => [r.date, r]));
+    const heatmap: ReportHeatmapPoint[] = dateRange(heatStart, heatEnd).map((d) => {
+      const hit = heatMapByDate.get(d);
+      return {
+        date: d,
+        totalSeconds: hit?.total_seconds ?? 0,
+        taskCount: hit?.task_count ?? 0
+      };
+    });
+
+    const UNASSIGNED_COLOR = '#94a3b8';
+
+    let totalActualSeconds = 0;
+    let totalEstimatedSeconds = 0;
+
+    const projectAgg = new Map<string, ReportProjectBreakdown>();
+    const sectionAgg = new Map<string, ReportSectionBreakdown & { sortOrder: number }>();
+    const dailyMap = new Map<
+      string,
+      {
+        totalSeconds: number;
+        estimatedSeconds: number;
+        taskCount: number;
+        byProject: Map<string, { projectId: string | null; name: string; color: string; seconds: number }>;
+      }
+    >();
+
+    const tasks: ReportTaskRow[] = [];
+
+    for (const r of taskRows) {
+      totalActualSeconds += r.actual_seconds;
+      totalEstimatedSeconds += r.estimated_seconds;
+
+      const pKey = r.project_id ?? '__none__';
+      const pName = r.project_name ?? 'Unassigned';
+      const pColor = r.project_id
+        ? normalizeHexColor(r.project_color, DEFAULT_TODO_COLOR)
+        : UNASSIGNED_COLOR;
+      const sColor = normalizeHexColor(
+        r.section_color,
+        pickDefaultSectionColor(r.section_name, r.section_sort)
+      );
+
+      const pBucket = projectAgg.get(pKey) ?? {
+        projectId: r.project_id,
+        name: pName,
+        color: pColor,
+        isActive: r.project_id ? r.project_is_active === 1 : true,
+        actualSeconds: 0,
+        estimatedSeconds: 0,
+        taskCount: 0,
+        sharePercent: 0
+      };
+      pBucket.actualSeconds += r.actual_seconds;
+      pBucket.estimatedSeconds += r.estimated_seconds;
+      pBucket.taskCount += 1;
+      projectAgg.set(pKey, pBucket);
+
+      const sBucket = sectionAgg.get(r.section_id) ?? {
+        sectionId: r.section_id,
+        name: r.section_name,
+        color: sColor,
+        isActive: r.section_is_active === 1,
+        isDeleted: r.section_is_deleted === 1,
+        actualSeconds: 0,
+        estimatedSeconds: 0,
+        taskCount: 0,
+        sharePercent: 0,
+        sortOrder: r.section_sort
+      };
+      sBucket.actualSeconds += r.actual_seconds;
+      sBucket.estimatedSeconds += r.estimated_seconds;
+      sBucket.taskCount += 1;
+      sectionAgg.set(r.section_id, sBucket);
+
+      let dBucket = dailyMap.get(r.date);
+      if (!dBucket) {
+        dBucket = { totalSeconds: 0, estimatedSeconds: 0, taskCount: 0, byProject: new Map() };
+        dailyMap.set(r.date, dBucket);
+      }
+      dBucket.totalSeconds += r.actual_seconds;
+      dBucket.estimatedSeconds += r.estimated_seconds;
+      dBucket.taskCount += 1;
+      if (r.actual_seconds > 0) {
+        const dp = dBucket.byProject.get(pKey) ?? {
+          projectId: r.project_id,
+          name: pName,
+          color: pColor,
+          seconds: 0
+        };
+        dp.seconds += r.actual_seconds;
+        dBucket.byProject.set(pKey, dp);
+      }
+
+      tasks.push({
+        id: r.id,
+        date: r.date,
+        title: r.title,
+        projectId: r.project_id,
+        projectName: pName,
+        projectColor: pColor,
+        sectionId: r.section_id,
+        sectionName: r.section_name,
+        sectionColor: sColor,
+        estimatedSeconds: r.estimated_seconds,
+        actualSeconds: r.actual_seconds
+      });
+    }
+
+    const byProject = Array.from(projectAgg.values())
+      .map((p) => ({
+        ...p,
+        sharePercent: totalActualSeconds > 0 ? (p.actualSeconds / totalActualSeconds) * 100 : 0
+      }))
+      .sort((a, b) => b.actualSeconds - a.actualSeconds || b.taskCount - a.taskCount);
+
+    const bySection = Array.from(sectionAgg.values())
+      .sort((a, b) => b.actualSeconds - a.actualSeconds || a.sortOrder - b.sortOrder)
+      .map(({ sortOrder: _s, ...rest }) => ({
+        ...rest,
+        sharePercent: totalActualSeconds > 0 ? (rest.actualSeconds / totalActualSeconds) * 100 : 0
+      }));
+
+    // Daily points & streak / busiest day / weekday breakdown
+    const weekdayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const weekdayTotals = Array.from({ length: 7 }, (_, i) => ({
+      dayIndex: i,
+      label: weekdayNames[i],
+      totalSeconds: 0,
+      activeDays: 0,
+      occurrences: 0
+    }));
+
+    let activeDays = 0;
+    let longestStreakDays = 0;
+    let currentStreak = 0;
+    let busiestDay: { date: string; seconds: number } | null = null;
+
+    const daily: ReportDailyPoint[] = allDays.map((d) => {
+      const bucket = dailyMap.get(d);
+      const seconds = bucket?.totalSeconds ?? 0;
+      const estimatedSeconds = bucket?.estimatedSeconds ?? 0;
+      const taskCount = bucket?.taskCount ?? 0;
+
+      // JS getDay(): 0=Sun..6=Sat -> convert to 0=Mon..6=Sun
+      const jsDay = parseLocalDate(d).getDay();
+      const monIndex = (jsDay + 6) % 7;
+      weekdayTotals[monIndex].occurrences += 1;
+      weekdayTotals[monIndex].totalSeconds += seconds;
+
+      if (seconds > 0) {
+        activeDays += 1;
+        weekdayTotals[monIndex].activeDays += 1;
+        currentStreak += 1;
+        if (currentStreak > longestStreakDays) longestStreakDays = currentStreak;
+        if (!busiestDay || seconds > busiestDay.seconds) {
+          busiestDay = { date: d, seconds };
+        }
+      } else {
+        currentStreak = 0;
+      }
+
+      const byProjectArr = bucket
+        ? Array.from(bucket.byProject.values()).sort((a, b) => b.seconds - a.seconds)
+        : [];
+
+      return { date: d, totalSeconds: seconds, estimatedSeconds, taskCount, byProject: byProjectArr };
+    });
+
+    const weekdays: ReportWeekdayPoint[] = weekdayTotals.map((w) => ({
+      dayIndex: w.dayIndex,
+      label: w.label,
+      totalSeconds: w.totalSeconds,
+      avgSeconds: w.occurrences > 0 ? Math.round(w.totalSeconds / w.occurrences) : 0,
+      activeDays: w.activeDays
+    }));
+
+    const topProject = byProject.find((p) => p.actualSeconds > 0) ?? byProject[0] ?? null;
+
+    return {
+      startDate,
+      endDate,
+      totalDays,
+      activeDays,
+      totalActualSeconds,
+      totalEstimatedSeconds,
+      prevPeriodActualSeconds,
+      taskCount: tasks.length,
+      avgPerActiveDaySeconds: activeDays > 0 ? Math.round(totalActualSeconds / activeDays) : 0,
+      avgPerCalendarDaySeconds: Math.round(totalActualSeconds / totalDays),
+      longestStreakDays,
+      busiestDay,
+      topProject,
+      byProject,
+      bySection,
+      daily,
+      weekdays,
+      heatmap,
+      tasks,
+      availableSections: this.getAllSectionsForExport(profileId)
     };
   }
 }

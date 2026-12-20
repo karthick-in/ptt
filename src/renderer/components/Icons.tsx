@@ -188,3 +188,23 @@ export const SortIcon: React.FC<IconProps> = ({ size = 12, className }) => (
     <path d="M11 13V3M8.8 10.8 11 13l2.2-2.2" />
   </svg>
 );
+
+export const ChartIcon: React.FC<IconProps> = ({ size = 13, className }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 16 16"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.5"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={className}
+    aria-hidden="true"
+  >
+    <path d="M2.5 13.5h11" />
+    <rect x="3.5" y="8" width="2.2" height="5.5" rx="0.5" fill="currentColor" stroke="none" />
+    <rect x="6.9" y="5" width="2.2" height="8.5" rx="0.5" fill="currentColor" stroke="none" />
+    <rect x="10.3" y="2.8" width="2.2" height="10.7" rx="0.5" fill="currentColor" stroke="none" />
+  </svg>
+);

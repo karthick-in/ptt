@@ -166,6 +166,101 @@ export interface CsvExportResult {
   rowCount?: number;
 }
 
+export interface ReportQueryOptions {
+  profileId: string;
+  startDate: string; // YYYY-MM-DD
+  endDate: string; // YYYY-MM-DD
+  sectionIds: string[]; // empty = all
+  projectIds: string[]; // empty = all; '__none__' = unassigned
+}
+
+export interface ReportProjectBreakdown {
+  projectId: string | null;
+  name: string;
+  color: string;
+  isActive: boolean;
+  actualSeconds: number;
+  estimatedSeconds: number;
+  taskCount: number;
+  sharePercent: number;
+}
+
+export interface ReportSectionBreakdown {
+  sectionId: string;
+  name: string;
+  color: string;
+  isActive: boolean;
+  isDeleted: boolean;
+  actualSeconds: number;
+  estimatedSeconds: number;
+  taskCount: number;
+  sharePercent: number;
+}
+
+export interface ReportDailyPoint {
+  date: string; // YYYY-MM-DD
+  totalSeconds: number;
+  estimatedSeconds: number;
+  taskCount: number;
+  byProject: Array<{
+    projectId: string | null;
+    name: string;
+    color: string;
+    seconds: number;
+  }>;
+}
+
+export interface ReportWeekdayPoint {
+  dayIndex: number; // 0=Mon..6=Sun
+  label: string;
+  totalSeconds: number;
+  avgSeconds: number;
+  activeDays: number;
+}
+
+export interface ReportHeatmapPoint {
+  date: string;
+  totalSeconds: number;
+  taskCount: number;
+}
+
+export interface ReportTaskRow {
+  id: string;
+  date: string;
+  title: string;
+  projectId: string | null;
+  projectName: string;
+  projectColor: string;
+  sectionId: string;
+  sectionName: string;
+  sectionColor: string;
+  estimatedSeconds: number;
+  actualSeconds: number;
+}
+
+export interface ReportData {
+  startDate: string;
+  endDate: string;
+  totalDays: number;
+  activeDays: number;
+  totalActualSeconds: number;
+  totalEstimatedSeconds: number;
+  prevPeriodActualSeconds: number;
+  taskCount: number;
+  avgPerActiveDaySeconds: number;
+  avgPerCalendarDaySeconds: number;
+  longestStreakDays: number;
+  busiestDay: { date: string; seconds: number } | null;
+  topProject: ReportProjectBreakdown | null;
+  byProject: ReportProjectBreakdown[];
+  bySection: ReportSectionBreakdown[];
+  daily: ReportDailyPoint[];
+  weekdays: ReportWeekdayPoint[];
+  heatmap: ReportHeatmapPoint[];
+  tasks: ReportTaskRow[];
+  availableSections: Section[];
+}
+
 export interface PttApi {
   bootstrap: () => Promise<WorkspaceBootstrap>;
   switchProfile: (profileId: string, dates: string[]) => Promise<WorkspaceRefreshPayload>;
@@ -229,9 +324,10 @@ export interface PttApi {
   stopTimer: (taskId: string) => Promise<ActiveTimerPill | null>;
   appendTimer: (taskId: string) => Promise<{ task: TaskEntry; activeTimerPill: ActiveTimerPill | null }>;
 
-  // CSV Export
+  // CSV Export & Reports
   getExportSections: (profileId: string) => Promise<Section[]>;
   exportCsv: (options: CsvExportOptions) => Promise<CsvExportResult>;
+  getReportData: (options: ReportQueryOptions) => Promise<ReportData>;
 }
 
 declare global {

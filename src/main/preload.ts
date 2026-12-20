@@ -39,7 +39,8 @@ const api: PttApi = {
   appendTimer: (taskId) => ipcRenderer.invoke('ptt:appendTimer', taskId),
 
   getExportSections: (profileId) => ipcRenderer.invoke('ptt:getExportSections', profileId),
-  exportCsv: (options) => ipcRenderer.invoke('ptt:exportCsv', options)
+  exportCsv: (options) => ipcRenderer.invoke('ptt:exportCsv', options),
+  getReportData: (options) => ipcRenderer.invoke('ptt:getReportData', options)
 };
 
 contextBridge.exposeInMainWorld('ptt', api);

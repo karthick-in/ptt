@@ -17,6 +17,7 @@ import { DailyWorkspace } from './components/DailyWorkspace';
 import { EmptyProfileState } from './components/EmptyProfileState';
 import { ExportCsvModal } from './components/ExportCsvModal';
 import { CloseIcon } from './components/Icons';
+import { ReportsView } from './components/ReportsView';
 import type { NewTaskDraft } from './components/SectionBlock';
 import { SettingsDrawer } from './components/SettingsDrawer';
 import { TopBar } from './components/TopBar';
@@ -56,6 +57,7 @@ export const App: React.FC = () => {
 
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [activeView, setActiveView] = useState<'board' | 'reports'>('board');
   const [confirmAction, setConfirmAction] = useState<ConfirmAction | null>(null);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; task: TaskEntry } | null>(
     null
@@ -794,6 +796,7 @@ export const App: React.FC = () => {
       <TopBar
         profiles={profiles}
         activeProfileId={activeProfileId}
+        activeView={activeView}
         timerEnabled={settings.timerEnabled}
         activeTimerPill={activeTimerPill}
         onSwitchProfile={(id) => void handleSwitchProfile(id)}
@@ -803,12 +806,22 @@ export const App: React.FC = () => {
         onTimerResume={(id) => void handleStartTimer(id)}
         onTimerStop={(id) => void handleStopTimer(id)}
         onJumpToday={jumpToToday}
+        onToggleView={setActiveView}
         onOpenExport={() => setExportOpen(true)}
         onOpenSettings={() => setSettingsOpen(true)}
       />
 
       {!activeProfileId ? (
         <EmptyProfileState onCreateProfile={handleCreateProfile} />
+      ) : activeView === 'reports' && activeProfile ? (
+        <ReportsView
+          profileId={activeProfileId}
+          profileName={activeProfile.name}
+          today={today}
+          timeFormat={settings.timeFormat}
+          projects={projects}
+          onError={(msg) => pushToast(msg, true)}
+        />
       ) : (
         <DailyWorkspace
           days={days}

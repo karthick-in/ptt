@@ -9,6 +9,7 @@ import type {
   CreateTaskInput,
   CsvExportOptions,
   MoveOrCopyTaskInput,
+  ReportQueryOptions,
   Section,
   TaskSortBy,
   UpdateTaskInput
@@ -138,6 +139,10 @@ function registerIpcHandlers(): void {
     fs.writeFileSync(result.filePath, csv, 'utf8');
     return { canceled: false, filePath: result.filePath, rowCount };
   });
+
+  ipcMain.handle('ptt:getReportData', (_e, options: ReportQueryOptions) =>
+    requireService().getReportData(options)
+  );
 }
 
 function createWindow(): void {

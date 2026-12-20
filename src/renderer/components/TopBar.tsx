@@ -3,6 +3,7 @@ import type { ActiveTimerPill, Profile } from '../../shared/types';
 import { computeElapsedMs, formatStopwatch } from '../../shared/time';
 import { useNow } from '../utils/useNow';
 import {
+  ChartIcon,
   ChevronDownIcon,
   DownloadIcon,
   PauseIcon,
@@ -15,6 +16,7 @@ import {
 interface TopBarProps {
   profiles: Profile[];
   activeProfileId: string | null;
+  activeView: 'board' | 'reports';
   timerEnabled: boolean;
   activeTimerPill: ActiveTimerPill | null;
   onSwitchProfile: (profileId: string) => void;
@@ -24,6 +26,7 @@ interface TopBarProps {
   onTimerResume: (taskId: string) => void;
   onTimerStop: (taskId: string) => void;
   onJumpToday: () => void;
+  onToggleView: (view: 'board' | 'reports') => void;
   onOpenExport: () => void;
   onOpenSettings: () => void;
 }
@@ -31,6 +34,7 @@ interface TopBarProps {
 export const TopBar: React.FC<TopBarProps> = ({
   profiles,
   activeProfileId,
+  activeView,
   timerEnabled,
   activeTimerPill,
   onSwitchProfile,
@@ -40,6 +44,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   onTimerResume,
   onTimerStop,
   onJumpToday,
+  onToggleView,
   onOpenExport,
   onOpenSettings
 }) => {
@@ -177,8 +182,19 @@ export const TopBar: React.FC<TopBarProps> = ({
 
       {activeProfileId && (
         <>
-          <button type="button" className="topbar-btn topbar-btn-accent" onClick={onJumpToday} title="Jump to Today (Ctrl+T)">
-            Today
+          {activeView === 'board' && (
+            <button type="button" className="topbar-btn topbar-btn-accent" onClick={onJumpToday} title="Jump to Today (Ctrl+T)">
+              Today
+            </button>
+          )}
+          <button
+            type="button"
+            className={`topbar-btn ${activeView === 'reports' ? 'topbar-btn-accent' : ''}`}
+            onClick={() => onToggleView(activeView === 'reports' ? 'board' : 'reports')}
+            title={activeView === 'reports' ? 'Back to daily board' : 'Open Reports Dashboard'}
+          >
+            <ChartIcon />
+            {activeView === 'reports' ? 'Board' : 'Reports'}
           </button>
           <button type="button" className="topbar-btn" onClick={onOpenExport} title="Export CSV">
             <DownloadIcon />
