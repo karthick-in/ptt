@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { formatDayHeading } from '../../shared/dates';
+import { formatDuration } from '../../shared/time';
 import type { DayBoard, Project, TaskEntry, TaskSortBy, TimeFormat } from '../../shared/types';
 import { SectionBlock, type NewTaskDraft } from './SectionBlock';
 import type { ActiveDragState, DragMode } from './TaskRow';
@@ -70,8 +71,19 @@ export const DayColumn: React.FC<DayColumnProps> = ({
   onSortSection,
   onInvalidInput
 }) => {
+  const [collapsedSectionIds, setCollapsedSectionIds] = useState<Set<string>>(() => new Set());
   const heading = formatDayHeading(day.date, today);
   const isToday = day.date === today;
+  const dayTotalSeconds = day.sections.reduce((sum, s) => sum + s.totalSeconds, 0);
+
+  const toggleSectionCollapse = (sectionId: string) => {
+    setCollapsedSectionIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(sectionId)) next.delete(sectionId);
+      else next.add(sectionId);
+      return next;
+    });
+  };
 
   return (
     <div
@@ -84,7 +96,12 @@ export const DayColumn: React.FC<DayColumnProps> = ({
           <span className="day-heading-title">{heading.label}</span>
           <span className="day-heading-sub">{heading.sublabel}</span>
         </div>
-        {heading.relation === 'tomorrow' && <span className="day-heading-badge">Planned</span>}
+        <div className="day-heading-right">
+          {heading.relation === 'tomorrow' && <span className="day-heading-badge">Planned</span>}
+          <span className="day-total tabular" title={`Total hours across all sections on ${day.date}`}>
+            {formatDuration(dayTotalSeconds, timeFormat)}
+          </span>
+        </div>
       </div>
 
       <div className="day-column-body">
@@ -98,6 +115,8 @@ export const DayColumn: React.FC<DayColumnProps> = ({
               key={boardSection.section.id}
               date={day.date}
               isToday={isToday}
+              isCollapsed={collapsedSectionIds.has(boardSection.section.id)}
+              onToggleCollapse={() => toggleSectionCollapse(boardSection.section.id)}
               boardSection={boardSection}
               projects={projects}
               timeFormat={timeFormat}

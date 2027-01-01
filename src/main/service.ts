@@ -255,7 +255,7 @@ export class PttService {
     ).cnt;
 
     if (existingCount === 0) {
-      const profile = this.createProfileRecord('Personal');
+      const profile = this.createProfileRecord('Work');
       this.setSetting('last_profile_id', profile.id);
     }
     this.setSetting('initialized', '1');
@@ -273,7 +273,7 @@ export class PttService {
         .prepare('INSERT INTO profiles (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)')
         .run(profileId, trimmed, now, now);
 
-      // Default sections: TODO (copy previous day, blue) and DAILY DONE (start fresh, green)
+      // Default sections: TODO (copy previous day, blue) and DONE (start fresh, green)
       this.db
         .prepare(
           `INSERT INTO sections (id, profile_id, name, is_active, is_deleted, start_fresh_daily, show_estimate, color, sort_order, created_at, updated_at)
@@ -286,7 +286,7 @@ export class PttService {
           `INSERT INTO sections (id, profile_id, name, is_active, is_deleted, start_fresh_daily, show_estimate, color, sort_order, created_at, updated_at)
            VALUES (?, ?, ?, 1, 0, ?, 0, ?, ?, ?, ?)`
         )
-        .run(uuid(), profileId, 'DAILY DONE', 1, DEFAULT_DONE_COLOR, 1, now, now);
+        .run(uuid(), profileId, 'DONE', 1, DEFAULT_DONE_COLOR, 1, now, now);
 
       // Mark today as initialized for the brand-new profile
       this.db
@@ -1428,6 +1428,78 @@ export class PttService {
       notes: string;
     }>;
 
+    const groupBy = options.groupBy ?? 'task';
+    const safeProfile = profile.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'profile';
+    const rangeTag = options.mode === 'month' ? options.month : `${startDate}_to_${endDate}`;
+
+    if (groupBy === 'project-daily') {
+      const grouped = new Map<
+        string,
+        {
+          date: string;
+          projectName: string;
+          taskCount: number;
+          estimatedSeconds: number;
+          actualSeconds: number;
+        }
+      >();
+
+      for (const r of rows) {
+        const projectName = r.project_name ?? '';
+        const key = `${r.date}\0${projectName.toLowerCase()}`;
+        const existing = grouped.get(key) ?? {
+          date: r.date,
+          projectName,
+          taskCount: 0,
+          estimatedSeconds: 0,
+          actualSeconds: 0
+        };
+        existing.taskCount += 1;
+        existing.estimatedSeconds += r.estimated_seconds;
+        existing.actualSeconds += r.actual_seconds;
+        grouped.set(key, existing);
+      }
+
+      const aggRows = Array.from(grouped.values()).sort((a, b) => {
+        if (a.date !== b.date) return a.date.localeCompare(b.date);
+        const aEmpty = a.projectName === '';
+        const bEmpty = b.projectName === '';
+        if (aEmpty !== bEmpty) return aEmpty ? 1 : -1;
+        return a.projectName.localeCompare(b.projectName, undefined, {
+          numeric: true,
+          sensitivity: 'base'
+        });
+      });
+
+      const header = [
+        'Profile',
+        'Date',
+        'Project',
+        'Task Count',
+        'Estimated Hours',
+        'Actual Hours'
+      ];
+      const lines = [header.map(csvEscape).join(',')];
+
+      for (const g of aggRows) {
+        const cols = [
+          profile.name,
+          g.date,
+          g.projectName,
+          String(g.taskCount),
+          formatDuration(g.estimatedSeconds, format),
+          formatDuration(g.actualSeconds, format)
+        ];
+        lines.push(cols.map(csvEscape).join(','));
+      }
+
+      return {
+        csv: '\uFEFF' + lines.join('\r\n'),
+        rowCount: aggRows.length,
+        defaultFilename: `ptt-${safeProfile}-${rangeTag}-project-daily.csv`
+      };
+    }
+
     const header = [
       'Profile',
       'Date',
@@ -1455,8 +1527,6 @@ export class PttService {
       lines.push(cols.map(csvEscape).join(','));
     }
 
-    const safeProfile = profile.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'profile';
-    const rangeTag = options.mode === 'month' ? options.month : `${startDate}_to_${endDate}`;
     const defaultFilename = `ptt-${safeProfile}-${rangeTag}.csv`;
 
     return {

@@ -83,4 +83,4 @@ Stored under the user's application data folder:
 - **Security:** `contextIsolation: true`, `nodeIntegration: false`, and `sandbox: true` are enabled. All database and filesystem access goes through the `window.ptt` bridge defined in `src/main/preload.ts`.
 - **Single-instance lock:** Launching a second instance focuses the existing window instead of opening a duplicate process against the SQLite DB.
 - **Database schema:** Managed in `src/main/db.ts`. Multi-record operations (auto-copy, move, copy, reorder, timer append, midnight rollover) run inside SQLite transactions.
-- **First run:** Creates a default `Personal` profile with `TODO` (deep-copy daily) and `DAILY DONE` (start fresh). Deleting the last profile leaves an empty create-profile screen and does not auto-recreate one.
+- **First run:** Creates a default `Work` profile with `TODO` (deep-copy daily) and `DONE` (start fresh). Deleting the last profile leaves an empty create-profile screen and does not auto-recreate one.

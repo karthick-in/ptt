@@ -496,9 +496,10 @@ button {
 
 .day-column-header {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  padding: 9px 12px 8px;
+  gap: 8px;
+  padding: 8px 12px;
   border-bottom: 1px solid var(--border);
   background: var(--bg-subtle);
   flex-shrink: 0;
@@ -506,13 +507,38 @@ button {
 
 .day-column.is-today .day-column-header {
   background: var(--accent-soft);
-  padding-top: 7px;
+  padding-top: 6px;
 }
 
 .day-heading-left {
   display: flex;
   align-items: baseline;
   gap: 8px;
+  min-width: 0;
+}
+
+.day-heading-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+.day-total {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-primary);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  padding: 1px 8px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.day-column.is-today .day-total {
+  color: var(--accent);
+  border-color: var(--accent-border);
 }
 
 .day-heading-title {
@@ -616,6 +642,55 @@ button {
 
 .section-block.is-readonly .section-accent-dot {
   background: var(--text-muted);
+}
+
+.section-block.is-collapsed .section-header {
+  border-bottom: none;
+  border-radius: calc(var(--radius-md) - 1px);
+}
+
+.collapse-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  flex-shrink: 0;
+  transition: background 0.1s, color 0.1s;
+}
+
+.collapse-btn:hover {
+  background: rgba(0, 0, 0, 0.07);
+  color: var(--text-primary);
+}
+
+[data-theme='dark'] .collapse-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.section-daily-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 3px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+  opacity: 0.85;
+}
+
+.section-daily-icon.is-fresh {
+  color: var(--sec-accent);
+}
+
+.section-daily-icon.is-copy {
+  color: var(--text-secondary);
 }
 
 .section-name {

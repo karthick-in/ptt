@@ -158,6 +158,7 @@ export interface CsvExportOptions {
   projectIds: string[]; // empty = all; '__none__' = unassigned
   sectionIds: string[]; // empty = all
   alwaysDecimal: boolean;
+  groupBy?: 'task' | 'project-daily';
 }
 
 export interface CsvExportResult {

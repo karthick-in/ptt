@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { DayBoardSection, Project, TaskEntry, TaskSortBy, TimeFormat } from '../../shared/types';
 import { formatDuration, parseDurationInput } from '../../shared/time';
-import { SortIcon } from './Icons';
+import { ChevronDownIcon, ChevronRightIcon, FreshIcon, RepeatIcon, SortIcon } from './Icons';
 import { ProjectDropdown } from './ProjectDropdown';
 import { TaskRow, type ActiveDragState, type DragMode } from './TaskRow';
 
@@ -28,6 +28,8 @@ export interface NewTaskDraft {
 interface SectionBlockProps {
   date: string;
   isToday: boolean;
+  isCollapsed: boolean;
+  onToggleCollapse: () => void;
   boardSection: DayBoardSection;
   projects: Project[];
   timeFormat: TimeFormat;
@@ -65,6 +67,8 @@ interface SectionBlockProps {
 export const SectionBlock: React.FC<SectionBlockProps> = ({
   date,
   isToday,
+  isCollapsed,
+  onToggleCollapse,
   boardSection,
   projects,
   timeFormat,
@@ -192,6 +196,7 @@ export const SectionBlock: React.FC<SectionBlockProps> = ({
   const blockClass = [
     'section-block',
     readOnly ? 'is-readonly' : 'is-colored',
+    isCollapsed ? 'is-collapsed' : '',
     isTargetHere && activeDrag?.mode === 'move' ? 'is-drop-move' : '',
     isTargetHere && activeDrag?.mode === 'copy' ? 'is-drop-copy' : ''
   ]
@@ -211,8 +216,31 @@ export const SectionBlock: React.FC<SectionBlockProps> = ({
     >
       <div className="section-header">
         <div className="section-header-left">
+          <button
+            type="button"
+            className="collapse-btn"
+            onClick={onToggleCollapse}
+            aria-expanded={!isCollapsed}
+            aria-label={isCollapsed ? `Expand ${section.name}` : `Collapse ${section.name}`}
+            title={isCollapsed ? 'Expand section' : 'Collapse section'}
+          >
+            {isCollapsed ? <ChevronRightIcon size={12} /> : <ChevronDownIcon size={12} />}
+          </button>
           <span className="section-accent-dot" aria-hidden="true" />
           <span className="section-name">{section.name}</span>
+          {!readOnly && (
+            <span
+              className={`section-daily-icon ${section.startFreshDaily ? 'is-fresh' : 'is-copy'}`}
+              title={
+                section.startFreshDaily
+                  ? 'Start fresh daily — starts empty each new day'
+                  : 'Copies previous day — carries tasks over each new day'
+              }
+              aria-label={section.startFreshDaily ? 'Start fresh daily' : 'Copies previous day'}
+            >
+              {section.startFreshDaily ? <FreshIcon size={11} /> : <RepeatIcon size={11} />}
+            </span>
+          )}
           {readOnly ? (
             <span className="section-mode-pill" title="Deleted or inactive section — history is read-only">
               {section.isDeleted ? 'Deleted · Read-only' : 'Inactive · Read-only'}
@@ -267,6 +295,7 @@ export const SectionBlock: React.FC<SectionBlockProps> = ({
         </div>
       </div>
 
+      {!isCollapsed && (
       <div className="section-tasks">
         {tasks.map((task, idx) => (
           <React.Fragment key={task.id}>
@@ -350,6 +379,7 @@ export const SectionBlock: React.FC<SectionBlockProps> = ({
           </div>
         )}
       </div>
+      )}
     </section>
   );
 };

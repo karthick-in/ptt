@@ -34,6 +34,7 @@ export const ExportCsvModal: React.FC<ExportCsvModalProps> = ({
   const [allSections, setAllSections] = useState<Section[]>([]);
   const [selectedSectionIds, setSelectedSectionIds] = useState<string[]>([]);
   const [selectedProjectIds, setSelectedProjectIds] = useState<string[]>([]);
+  const [groupBy, setGroupBy] = useState<'task' | 'project-daily'>('task');
   const [alwaysDecimal, setAlwaysDecimal] = useState(false);
   const [exporting, setExporting] = useState(false);
 
@@ -70,11 +71,14 @@ export const ExportCsvModal: React.FC<ExportCsvModalProps> = ({
         endDate,
         projectIds: selectedProjectIds,
         sectionIds: selectedSectionIds,
-        alwaysDecimal
+        alwaysDecimal,
+        groupBy
       };
       const result = await window.ptt.exportCsv(options);
       if (!result.canceled) {
-        onExported(`Exported ${result.rowCount ?? 0} task row${result.rowCount === 1 ? '' : 's'} to CSV.`);
+        const count = result.rowCount ?? 0;
+        const unit = groupBy === 'project-daily' ? 'daily project row' : 'task row';
+        onExported(`Exported ${count} ${unit}${count === 1 ? '' : 's'} to CSV.`);
         onClose();
       }
     } catch (err) {
@@ -218,6 +222,36 @@ export const ExportCsvModal: React.FC<ExportCsvModalProps> = ({
             </div>
           </div>
 
+          <div className="form-group">
+            <label className="field-label">Export format</label>
+            <div className="radio-group">
+              <label className="radio-label">
+                <input
+                  type="radio"
+                  name="exportGroupBy"
+                  checked={groupBy === 'task'}
+                  onChange={() => setGroupBy('task')}
+                />
+                Task rows
+              </label>
+              <label className="radio-label">
+                <input
+                  type="radio"
+                  name="exportGroupBy"
+                  checked={groupBy === 'project-daily'}
+                  onChange={() => setGroupBy('project-daily')}
+                />
+                Daily project totals
+              </label>
+            </div>
+            {groupBy === 'project-daily' && (
+              <p className="hint-text">
+                Groups tasks by date and project across selected sections (ignores task titles and
+                notes). Columns: Profile, Date, Project, Task Count, Estimated Hours, Actual Hours.
+              </p>
+            )}
+          </div>
+
           <div className="form-group" style={{ marginBottom: 4 }}>
             <label className="toggle-label" style={{ fontSize: 12.5 }}>
               <input
@@ -231,7 +265,9 @@ export const ExportCsvModal: React.FC<ExportCsvModalProps> = ({
               {alwaysDecimal
                 ? 'Hours will be exported as decimals (e.g. 2.50).'
                 : `Hours will follow your current UI format (${timeFormat === 'decimal' ? '2.50' : '2:30'}).`}{' '}
-              Each daily task entry is exported as-is (no session logs).
+              {groupBy === 'project-daily'
+                ? 'Sums hours per project per day.'
+                : 'Each daily task entry is exported as-is (no session logs).'}
             </p>
           </div>
         </div>

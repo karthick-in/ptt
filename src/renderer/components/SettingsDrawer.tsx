@@ -549,7 +549,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                   </button>
                 </div>
                 <p className="hint-text">
-                  New profiles start with TODO (deep-copy daily) and DAILY DONE (start fresh).
+                  New profiles start with TODO (deep-copy daily) and DONE (start fresh).
                 </p>
               </form>
             </>

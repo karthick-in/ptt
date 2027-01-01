@@ -208,3 +208,40 @@ export const ChartIcon: React.FC<IconProps> = ({ size = 13, className }) => (
     <rect x="10.3" y="2.8" width="2.2" height="10.7" rx="0.5" fill="currentColor" stroke="none" />
   </svg>
 );
+
+export const FreshIcon: React.FC<IconProps> = ({ size = 11, className }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 16 16"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.5"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={className}
+    aria-hidden="true"
+  >
+    <path d="M8 2.2l1.35 3.65L13 7.2l-3.65 1.35L8 12.2 6.65 8.55 3 7.2l3.65-1.35L8 2.2z" />
+  </svg>
+);
+
+export const RepeatIcon: React.FC<IconProps> = ({ size = 11, className }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 16 16"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.5"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={className}
+    aria-hidden="true"
+  >
+    <path d="M11.5 2.5l2 2-2 2" />
+    <path d="M2.5 7.5V6a1.5 1.5 0 0 1 1.5-1.5h9.5" />
+    <path d="M4.5 13.5l-2-2 2-2" />
+    <path d="M13.5 8.5V10a1.5 1.5 0 0 1-1.5 1.5H2.5" />
+  </svg>
+);
