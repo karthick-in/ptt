@@ -155,12 +155,22 @@ button {
 }
 
 .topbar-brand {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
   font-weight: 700;
   font-size: 13px;
   letter-spacing: 0.06em;
   color: var(--text-secondary);
   user-select: none;
   margin-right: 2px;
+}
+
+.topbar-version {
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--text-muted);
 }
 
 .topbar-spacer {
@@ -1787,6 +1797,87 @@ button {
   gap: 5px;
   font-size: 12.5px;
   cursor: pointer;
+}
+
+.about-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 4px;
+}
+
+.about-header {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.about-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.about-app-name {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--text-primary);
+}
+
+.about-version-pill {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--accent);
+}
+
+.about-subtitle {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.about-desc {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.about-meta-list {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  overflow: hidden;
+}
+
+.about-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12.5px;
+}
+
+.about-meta-row:last-child {
+  border-bottom: none;
+}
+
+.about-meta-label {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.about-meta-value {
+  color: var(--text-primary);
+  font-weight: 500;
 }
 
 /* Scrollbar subtlety */

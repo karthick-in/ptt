@@ -17,6 +17,7 @@ interface TopBarProps {
   profiles: Profile[];
   activeProfileId: string | null;
   activeView: 'board' | 'reports';
+  appVersion: string;
   timerEnabled: boolean;
   activeTimerPill: ActiveTimerPill | null;
   onSwitchProfile: (profileId: string) => void;
@@ -35,6 +36,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   profiles,
   activeProfileId,
   activeView,
+  appVersion,
   timerEnabled,
   activeTimerPill,
   onSwitchProfile,
@@ -78,7 +80,10 @@ export const TopBar: React.FC<TopBarProps> = ({
 
   return (
     <header className="topbar">
-      <span className="topbar-brand">PTT</span>
+      <span className="topbar-brand">
+        PTT
+        {appVersion && <span className="topbar-version">v{appVersion}</span>}
+      </span>
 
       {profiles.length > 0 && (
         <div className="profile-switcher" ref={menuRef}>

@@ -184,7 +184,8 @@ export class PttService {
 
   constructor(
     private readonly db: Database.Database,
-    private readonly backupsDir: string
+    private readonly backupsDir: string,
+    private readonly appVersion = '0.0.0'
   ) {
     this.lastKnownToday = toLocalDateString();
   }
@@ -649,7 +650,8 @@ export class PttService {
       days,
       activeTimerPill: this.getActiveTimerPill(),
       rolloverNotices,
-      backupsDir: this.backupsDir
+      backupsDir: this.backupsDir,
+      appVersion: this.appVersion
     };
   }
 

@@ -51,6 +51,7 @@ export const App: React.FC = () => {
   const [days, setDays] = useState<DayBoard[]>([]);
   const [activeTimerPill, setActiveTimerPill] = useState<ActiveTimerPill | null>(null);
   const [backupsDir, setBackupsDir] = useState('');
+  const [appVersion, setAppVersion] = useState('');
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [loadingTomorrow, setLoadingTomorrow] = useState(false);
   const [autoFocusTaskId, setAutoFocusTaskId] = useState<string | null>(null);
@@ -99,6 +100,7 @@ export const App: React.FC = () => {
       setDays(data.days);
       setActiveTimerPill(data.activeTimerPill);
       setBackupsDir(data.backupsDir);
+      setAppVersion(data.appVersion);
       for (const n of data.rolloverNotices) {
         pushToast(n);
       }
@@ -797,6 +799,7 @@ export const App: React.FC = () => {
         profiles={profiles}
         activeProfileId={activeProfileId}
         activeView={activeView}
+        appVersion={appVersion}
         timerEnabled={settings.timerEnabled}
         activeTimerPill={activeTimerPill}
         onSwitchProfile={(id) => void handleSwitchProfile(id)}
@@ -889,6 +892,7 @@ export const App: React.FC = () => {
           projects={projects}
           settings={settings}
           backupsDir={backupsDir}
+          appVersion={appVersion}
           onClose={() => setSettingsOpen(false)}
           onUpdateSettings={handleUpdateSettings}
           onOpenBackupsFolder={() => window.ptt.openBackupsFolder()}

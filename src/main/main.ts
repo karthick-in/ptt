@@ -205,7 +205,7 @@ if (!gotLock) {
     dbPaths = resolveDbPaths(app.getPath('appData'));
     db = openDatabase(dbPaths);
     runDailyBackup(db, dbPaths, 14);
-    service = new PttService(db, dbPaths.backupsDir);
+    service = new PttService(db, dbPaths.backupsDir, app.getVersion());
 
     registerIpcHandlers();
     createWindow();

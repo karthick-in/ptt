@@ -8,7 +8,7 @@ import type { AppSettings, Profile, Project, Section, ThemeSetting, TimeFormat }
 import { ColorPicker } from './ColorPicker';
 import { CloseIcon } from './Icons';
 
-type Tab = 'sections' | 'projects' | 'profiles' | 'general';
+type Tab = 'sections' | 'projects' | 'profiles' | 'general' | 'about';
 
 interface SettingsDrawerProps {
   activeProfileId: string | null;
@@ -17,6 +17,7 @@ interface SettingsDrawerProps {
   projects: Project[];
   settings: AppSettings;
   backupsDir: string;
+  appVersion: string;
   onClose: () => void;
   onUpdateSettings: (
     partial: Partial<Pick<AppSettings, 'theme' | 'timeFormat' | 'notesEnabled' | 'timerEnabled'>>
@@ -52,6 +53,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
   projects,
   settings,
   backupsDir,
+  appVersion,
   onClose,
   onUpdateSettings,
   onOpenBackupsFolder,
@@ -186,6 +188,16 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
             }}
           >
             General
+          </button>
+          <button
+            type="button"
+            className={`tab-btn ${tab === 'about' ? 'is-active' : ''}`}
+            onClick={() => {
+              cancelRename();
+              setTab('about');
+            }}
+          >
+            About
           </button>
         </div>
 
@@ -651,6 +663,42 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                 </button>
               </div>
             </>
+          )}
+
+          {tab === 'about' && (
+            <div className="about-panel">
+              <div className="about-header">
+                <div className="about-title-row">
+                  <strong className="about-app-name">PTT</strong>
+                  {appVersion && <span className="about-version-pill tabular">v{appVersion}</span>}
+                </div>
+                <div className="about-subtitle">Personal Task Tracker</div>
+              </div>
+
+              <p className="about-desc">
+                A compact, local-first daily notepad with configurable sections, optional stopwatch
+                tracking, reports, and CSV export.
+              </p>
+
+              <div className="about-meta-list">
+                <div className="about-meta-row">
+                  <span className="about-meta-label">Version</span>
+                  <span className="about-meta-value tabular">{appVersion || '—'}</span>
+                </div>
+                <div className="about-meta-row">
+                  <span className="about-meta-label">Storage</span>
+                  <span className="about-meta-value">Local SQLite (offline)</span>
+                </div>
+                <div className="about-meta-row">
+                  <span className="about-meta-label">Backups</span>
+                  <span className="about-meta-value">Daily, last 14 kept</span>
+                </div>
+              </div>
+
+              <button type="button" className="btn" onClick={() => void onOpenBackupsFolder()}>
+                Open backups folder
+              </button>
+            </div>
           )}
         </div>
       </div>

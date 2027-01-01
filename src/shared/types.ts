@@ -110,6 +110,7 @@ export interface WorkspaceBootstrap {
   activeTimerPill: ActiveTimerPill | null;
   rolloverNotices: string[];
   backupsDir: string;
+  appVersion: string;
 }
 
 export interface WorkspaceRefreshPayload {
